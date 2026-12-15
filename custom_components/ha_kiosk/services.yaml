@@ -1,0 +1,37 @@
+speak:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: ha_kiosk
+          multiple: true
+    message:
+      required: true
+      selector:
+        text:
+load_url:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: ha_kiosk
+          multiple: true
+    url:
+      required: true
+      example: /lovelace/keuken
+      selector:
+        text:
+set_screen:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: ha_kiosk
+          multiple: true
+    "on":
+      required: true
+      selector:
+        boolean:

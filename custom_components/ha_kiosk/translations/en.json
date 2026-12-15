@@ -1,0 +1,95 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HA Kiosk",
+        "description": "Adds the 'Kiosk-app' page to the sidebar, where you download the app and pair tablets."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Already configured."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery": {
+        "name": "Battery"
+      },
+      "light": {
+        "name": "Light"
+      }
+    },
+    "binary_sensor": {
+      "motion": {
+        "name": "Motion"
+      },
+      "charging": {
+        "name": "Charging"
+      }
+    },
+    "switch": {
+      "screen": {
+        "name": "Screen"
+      }
+    },
+    "number": {
+      "brightness": {
+        "name": "Brightness"
+      }
+    },
+    "button": {
+      "reload": {
+        "name": "Reload"
+      }
+    },
+    "update": {
+      "app_update": {
+        "name": "App"
+      }
+    }
+  },
+  "services": {
+    "speak": {
+      "name": "Speak",
+      "description": "Have the tablet speak text.",
+      "fields": {
+        "device_id": {
+          "name": "Tablet",
+          "description": ""
+        },
+        "message": {
+          "name": "Message",
+          "description": ""
+        }
+      }
+    },
+    "load_url": {
+      "name": "Load page",
+      "description": "Open another page on the tablet (path or full URL).",
+      "fields": {
+        "device_id": {
+          "name": "Tablet",
+          "description": ""
+        },
+        "url": {
+          "name": "URL",
+          "description": ""
+        }
+      }
+    },
+    "set_screen": {
+      "name": "Screen on/off",
+      "description": "",
+      "fields": {
+        "device_id": {
+          "name": "Tablet",
+          "description": ""
+        },
+        "on": {
+          "name": "On",
+          "description": ""
+        }
+      }
+    }
+  }
+}

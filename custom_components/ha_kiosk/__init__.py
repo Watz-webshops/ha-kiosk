@@ -1,0 +1,203 @@
+"""HA Kiosk: serve the kiosk Android app from Home Assistant and control paired tablets."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import time
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.components import frontend, panel_custom, websocket_api
+from homeassistant.components.http import StaticPathConfig
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import config_validation as cv, device_registry as dr
+
+from .const import DOMAIN, PANEL_URL_PATH, PLATFORMS, STATIC_URL
+from .hub import KioskDevice, KioskHub, read_apk_info
+from .views import ApkDownloadView, ApkVersionView, DeviceWebSocketView, PairView
+
+FRONTEND_DIR = Path(__file__).parent / "frontend"
+_HTTP_REGISTERED = f"{DOMAIN}_http_registered"
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    hub = KioskHub(hass)
+    await hub.async_load()
+    hass.data[DOMAIN] = hub
+
+    # Views and static paths cannot be unregistered, so register them once per run.
+    if not hass.data.get(_HTTP_REGISTERED):
+        hass.http.register_view(ApkDownloadView())
+        hass.http.register_view(ApkVersionView())
+        hass.http.register_view(PairView())
+        hass.http.register_view(DeviceWebSocketView())
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=False)]
+        )
+        websocket_api.async_register_command(hass, ws_info)
+        websocket_api.async_register_command(hass, ws_pairing_code)
+        _register_services(hass)
+        hass.data[_HTTP_REGISTERED] = True
+
+    await panel_custom.async_register_panel(
+        hass,
+        frontend_url_path=PANEL_URL_PATH,
+        webcomponent_name="ha-kiosk-panel",
+        sidebar_title="Kiosk-app",
+        sidebar_icon="mdi:tablet-dashboard",
+        module_url=f"{STATIC_URL}/ha-kiosk-panel.js?v={int(time.time())}",
+        require_admin=True,
+        config={},
+    )
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        frontend.async_remove_panel(hass, PANEL_URL_PATH)
+        hub: KioskHub = hass.data.pop(DOMAIN)
+        for dev in hub.devices.values():
+            if dev.connected:
+                await dev.ws.close()
+    return unloaded
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: ConfigEntry, device_entry: dr.DeviceEntry
+) -> bool:
+    """Deleting the device in HA revokes the tablet's token."""
+    hub: KioskHub = hass.data[DOMAIN]
+    for domain, ident in device_entry.identifiers:
+        if domain == DOMAIN:
+            hub.async_remove_device(ident)
+    return True
+
+
+# ---- services ----------------------------------------------------------------
+
+
+def _devices_for_call(hass: HomeAssistant, call: ServiceCall) -> list[KioskDevice]:
+    hub: KioskHub | None = hass.data.get(DOMAIN)
+    if hub is None:
+        raise HomeAssistantError("HA Kiosk is not set up")
+    registry = dr.async_get(hass)
+    found: list[KioskDevice] = []
+    for ha_device_id in call.data["device_id"]:
+        entry = registry.async_get(ha_device_id)
+        if entry is None:
+            continue
+        for domain, ident in entry.identifiers:
+            if domain == DOMAIN and ident in hub.devices:
+                found.append(hub.devices[ident])
+    if not found:
+        raise HomeAssistantError("Geen HA Kiosk-tablet gevonden voor dit toestel")
+    return found
+
+
+def _register_services(hass: HomeAssistant) -> None:
+    device_ids = vol.All(cv.ensure_list, [cv.string])
+
+    async def speak(call: ServiceCall) -> None:
+        for dev in _devices_for_call(hass, call):
+            await dev.async_send_command("speak", text=call.data["message"])
+
+    async def load_url(call: ServiceCall) -> None:
+        for dev in _devices_for_call(hass, call):
+            await dev.async_send_command("load_url", url=call.data["url"])
+
+    async def screen(call: ServiceCall) -> None:
+        for dev in _devices_for_call(hass, call):
+            await dev.async_send_command("screen_on" if call.data["on"] else "screen_off")
+
+    hass.services.async_register(
+        DOMAIN,
+        "speak",
+        speak,
+        schema=vol.Schema({vol.Required("device_id"): device_ids, vol.Required("message"): cv.string}),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "load_url",
+        load_url,
+        schema=vol.Schema({vol.Required("device_id"): device_ids, vol.Required("url"): cv.string}),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "set_screen",
+        screen,
+        schema=vol.Schema({vol.Required("device_id"): device_ids, vol.Required("on"): cv.boolean}),
+    )
+
+
+# ---- websocket commands for the panel ----------------------------------------
+
+
+def _qr_svg(data: str) -> str:
+    import segno  # noqa: PLC0415 - only needed by the panel
+
+    return segno.make(data, error="m").svg_inline(scale=6, border=2)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "ha_kiosk/info", vol.Optional("download_url"): str}
+)
+@websocket_api.async_response
+async def ws_info(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    hub: KioskHub | None = hass.data.get(DOMAIN)
+    if hub is None:
+        connection.send_error(msg["id"], "not_loaded", "HA Kiosk is not set up")
+        return
+    apk = await hass.async_add_executor_job(read_apk_info)
+    qr = None
+    if msg.get("download_url"):
+        qr = await hass.async_add_executor_job(_qr_svg, msg["download_url"])
+    connection.send_result(
+        msg["id"],
+        {
+            "apk": apk,
+            "qr_svg": qr,
+            "devices": [
+                {
+                    "device_id": d.device_id,
+                    "name": d.name,
+                    "model": d.model,
+                    "connected": d.connected,
+                    "app_version": d.state.get("app_version"),
+                    "battery": d.state.get("battery"),
+                }
+                for d in hub.devices.values()
+            ],
+        },
+    )
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "ha_kiosk/pairing_code", vol.Optional("ha_url"): str}
+)
+@websocket_api.async_response
+async def ws_pairing_code(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    hub: KioskHub | None = hass.data.get(DOMAIN)
+    if hub is None:
+        connection.send_error(msg["id"], "not_loaded", "HA Kiosk is not set up")
+        return
+    code, expires = hub.create_pairing_code()
+    result: dict[str, Any] = {"code": code, "expires": expires}
+    if msg.get("ha_url"):
+        from urllib.parse import urlencode  # noqa: PLC0415
+
+        link = "hakiosk://pair?" + urlencode({"url": msg["ha_url"], "code": code})
+        result["link"] = link
+        result["qr_svg"] = await hass.async_add_executor_job(_qr_svg, link)
+    connection.send_result(msg["id"], result)

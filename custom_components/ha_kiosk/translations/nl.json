@@ -1,0 +1,95 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HA Kiosk",
+        "description": "Voegt de pagina 'Kiosk-app' toe aan de zijbalk. Daar download je de app en koppel je tablets."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Al ingesteld."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery": {
+        "name": "Batterij"
+      },
+      "light": {
+        "name": "Licht"
+      }
+    },
+    "binary_sensor": {
+      "motion": {
+        "name": "Beweging"
+      },
+      "charging": {
+        "name": "Laden"
+      }
+    },
+    "switch": {
+      "screen": {
+        "name": "Scherm"
+      }
+    },
+    "number": {
+      "brightness": {
+        "name": "Helderheid"
+      }
+    },
+    "button": {
+      "reload": {
+        "name": "Herladen"
+      }
+    },
+    "update": {
+      "app_update": {
+        "name": "App"
+      }
+    }
+  },
+  "services": {
+    "speak": {
+      "name": "Uitspreken",
+      "description": "Laat de tablet tekst uitspreken.",
+      "fields": {
+        "device_id": {
+          "name": "Tablet",
+          "description": ""
+        },
+        "message": {
+          "name": "Tekst",
+          "description": ""
+        }
+      }
+    },
+    "load_url": {
+      "name": "Pagina laden",
+      "description": "Open een andere pagina op de tablet (pad of volledige URL).",
+      "fields": {
+        "device_id": {
+          "name": "Tablet",
+          "description": ""
+        },
+        "url": {
+          "name": "URL",
+          "description": ""
+        }
+      }
+    },
+    "set_screen": {
+      "name": "Scherm aan/uit",
+      "description": "",
+      "fields": {
+        "device_id": {
+          "name": "Tablet",
+          "description": ""
+        },
+        "on": {
+          "name": "Aan",
+          "description": ""
+        }
+      }
+    }
+  }
+}

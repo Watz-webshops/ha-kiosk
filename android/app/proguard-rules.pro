@@ -1,0 +1,4 @@
+-keep class io.hakiosk.app.AdminReceiver
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**

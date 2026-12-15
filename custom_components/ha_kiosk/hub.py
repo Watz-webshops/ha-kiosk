@@ -1,0 +1,229 @@
+"""Device registry, pairing and live connections for HA Kiosk tablets."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import hashlib
+import hmac
+import json
+import logging
+from pathlib import Path
+import secrets
+import time
+from typing import Any
+
+from aiohttp import web
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.storage import Store
+
+from .const import (
+    PAIRING_CODE_TTL,
+    PAIRING_MAX_ATTEMPTS,
+    SIGNAL_NEW_DEVICE,
+    STORAGE_KEY,
+    STORAGE_VERSION,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+APK_DIR = Path(__file__).parent / "apk"
+
+
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def read_apk_info() -> dict[str, Any] | None:
+    """Return the bundled APK's version.json, or None when no APK is bundled."""
+    info_file = APK_DIR / "version.json"
+    if not info_file.is_file():
+        return None
+    info = json.loads(info_file.read_text())
+    if not (APK_DIR / "ha-kiosk.apk").is_file():
+        return None
+    return info
+
+
+@dataclass
+class KioskDevice:
+    """One paired tablet."""
+
+    hub: KioskHub
+    device_id: str
+    name: str
+    model: str
+    token_hash: str
+    state: dict[str, Any] = field(default_factory=dict)
+    ws: web.WebSocketResponse | None = None
+
+    @property
+    def signal(self) -> str:
+        return f"ha_kiosk_update_{self.device_id}"
+
+    @property
+    def connected(self) -> bool:
+        return self.ws is not None and not self.ws.closed
+
+    def as_store(self) -> dict[str, Any]:
+        return {
+            "device_id": self.device_id,
+            "name": self.name,
+            "model": self.model,
+            "token_hash": self.token_hash,
+            "app_version": self.state.get("app_version"),
+        }
+
+    @callback
+    def notify(self) -> None:
+        async_dispatcher_send(self.hub.hass, self.signal)
+
+    async def async_send_command(self, command: str, **params: Any) -> bool:
+        """Send a command to the tablet. Returns False when it is offline."""
+        if not self.connected:
+            _LOGGER.warning("Kiosk %s is offline; command %s dropped", self.name, command)
+            return False
+        await self.ws.send_json({"type": "command", "command": command, **params})
+        return True
+
+
+class KioskHub:
+    """Holds all paired devices and pending pairing codes."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+        self._store: Store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
+        self.devices: dict[str, KioskDevice] = {}
+        self._pairing: dict[str, dict[str, float]] = {}
+
+    async def async_load(self) -> None:
+        data = await self._store.async_load() or {}
+        for item in data.get("devices", []):
+            dev = KioskDevice(
+                hub=self,
+                device_id=item["device_id"],
+                name=item["name"],
+                model=item.get("model", ""),
+                token_hash=item["token_hash"],
+            )
+            if item.get("app_version"):
+                dev.state["app_version"] = item["app_version"]
+            self.devices[dev.device_id] = dev
+
+    @callback
+    def async_save(self) -> None:
+        self._store.async_delay_save(
+            lambda: {"devices": [d.as_store() for d in self.devices.values()]}, 5
+        )
+
+    # ---- pairing ---------------------------------------------------------
+
+    @callback
+    def create_pairing_code(self) -> tuple[str, float]:
+        now = time.time()
+        self._pairing = {c: p for c, p in self._pairing.items() if p["expires"] > now}
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        expires = now + PAIRING_CODE_TTL
+        self._pairing[code] = {"expires": expires, "attempts": 0}
+        return code, expires
+
+    @callback
+    def async_pair(self, code: str, device_id: str, name: str, model: str) -> str | None:
+        """Exchange a pairing code for a device token. None when the code is wrong."""
+        now = time.time()
+        entry = self._pairing.get(code)
+        if entry is None or entry["expires"] < now:
+            # Count the failure against every live code, so guessing burns them.
+            for c in list(self._pairing):
+                self._pairing[c]["attempts"] += 1
+                if self._pairing[c]["attempts"] >= PAIRING_MAX_ATTEMPTS:
+                    del self._pairing[c]
+            return None
+        del self._pairing[code]
+
+        token = secrets.token_urlsafe(32)
+        existing = self.devices.get(device_id)
+        if existing is not None:
+            existing.token_hash = _hash_token(token)
+            existing.name = name or existing.name
+            existing.model = model or existing.model
+            self.async_save()
+            existing.notify()
+            return token
+
+        dev = KioskDevice(
+            hub=self,
+            device_id=device_id,
+            name=name or "Kiosk tablet",
+            model=model,
+            token_hash=_hash_token(token),
+        )
+        self.devices[device_id] = dev
+        self.async_save()
+        async_dispatcher_send(self.hass, SIGNAL_NEW_DEVICE, dev)
+        return token
+
+    @callback
+    def authenticate(self, device_id: str, token: str) -> KioskDevice | None:
+        dev = self.devices.get(device_id)
+        if dev is None:
+            return None
+        if not hmac.compare_digest(dev.token_hash, _hash_token(token)):
+            return None
+        return dev
+
+    @callback
+    def async_remove_device(self, device_id: str) -> None:
+        dev = self.devices.pop(device_id, None)
+        if dev is None:
+            return
+        if dev.connected:
+            self.hass.async_create_task(dev.ws.close())
+        self.async_save()
+
+    # ---- live connection -------------------------------------------------
+
+    async def async_handle_ws(self, request: web.Request) -> web.WebSocketResponse:
+        ws = web.WebSocketResponse(heartbeat=30)
+        await ws.prepare(request)
+
+        try:
+            hello = await ws.receive_json(timeout=10)
+        except Exception:  # noqa: BLE001 - any bad first frame ends the session
+            await ws.close()
+            return ws
+
+        dev = self.authenticate(str(hello.get("device_id", "")), str(hello.get("token", "")))
+        if hello.get("type") != "auth" or dev is None:
+            await ws.send_json({"type": "auth_invalid"})
+            await ws.close()
+            return ws
+
+        if dev.connected:
+            await dev.ws.close()
+        dev.ws = ws
+        await ws.send_json({"type": "auth_ok", "name": dev.name})
+        _LOGGER.info("Kiosk %s connected", dev.name)
+        dev.notify()
+
+        try:
+            async for msg in ws:
+                if msg.type != web.WSMsgType.TEXT:
+                    continue
+                try:
+                    data = json.loads(msg.data)
+                except ValueError:
+                    continue
+                if data.get("type") == "state" and isinstance(data.get("data"), dict):
+                    old_version = dev.state.get("app_version")
+                    dev.state.update(data["data"])
+                    if dev.state.get("app_version") != old_version:
+                        self.async_save()
+                    dev.notify()
+        finally:
+            if dev.ws is ws:
+                dev.ws = None
+                dev.notify()
+            _LOGGER.info("Kiosk %s disconnected", dev.name)
+        return ws

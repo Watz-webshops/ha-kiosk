@@ -1,1 +1,77 @@
-# ha-kiosk
+# HA Kiosk
+
+Een eigen kiosk-app voor Home Assistant op Android-tablets, ter vervanging van Fully Kiosk Browser.
+Je downloadt de app **vanuit Home Assistant zelf** (ook in de Companion app) en bedient de tablet als toestel in HA.
+
+![Kiosk-app panel](docs/panel.png)
+
+## Onderdelen
+
+| Map | Wat |
+|---|---|
+| `custom_components/ha_kiosk/` | HA-integratie: zijbalkpagina **Kiosk-app** (download, QR, koppelcode), entities en services. De APK zit in `apk/`. |
+| `android/` | De Android-app (Kotlin, Android 8+). |
+| `scripts/build_apk.sh` | Bouwt de APK en zet hem in de integratie. |
+
+## Installeren in Home Assistant
+
+1. Kopieer `custom_components/ha_kiosk` naar `/config/custom_components/` (of in HACS → *Custom repositories* → `https://github.com/Watz-webshops/ha-kiosk`, type *Integration*).
+2. Herstart HA → **Instellingen → Apparaten & diensten → Integratie toevoegen → HA Kiosk**.
+3. In de zijbalk verschijnt **Kiosk-app** (alleen voor beheerders).
+
+## Een tablet instellen
+
+1. Open op de tablet de Companion app (of de browser) → **Kiosk-app** → **Download de app (APK)**, of scan de QR-code.
+2. Open de download en sta **apps van deze bron** toe (eenmalige vraag van Android). Installeer.
+3. Tik in HA op **Koppelcode maken**. Op de tablet zelf: tik **Open in Kiosk-app**. Anders: vul in de app het adres en de 6-cijferige code in (10 min geldig).
+4. De app toont het dashboard en de tablet verschijnt in HA als toestel.
+
+Instellingen op de tablet: **tik 5× linksboven** (binnen 3 s) → pincode (standaard `1234`, meteen wijzigen).
+Daar stel je in: dashboard-pad, scherm-uit-na-X-seconden, bewegingsdetectie + gevoeligheid, kiosk-vergrendeling, pincode.
+
+## Wat je in Home Assistant krijgt (per tablet)
+
+| Entity | Functie |
+|---|---|
+| `switch.<tablet>_screen` | Scherm aan/uit |
+| `number.<tablet>_brightness` | Helderheid 0–100 % |
+| `binary_sensor.<tablet>_motion` | Beweging via frontcamera (blijft 30 s aan) |
+| `binary_sensor.<tablet>_charging`, `sensor.<tablet>_battery` | Laden, batterij |
+| `sensor.<tablet>_light` | Lichtsensor (lux) |
+| `button.<tablet>_reload` | Dashboard herladen |
+| `update.<tablet>_app` | Toont nieuwe app-versie; **Installeren** werkt de tablet bij |
+
+Services: `ha_kiosk.speak` (tekst uitspreken), `ha_kiosk.load_url` (andere pagina tonen), `ha_kiosk.set_screen`.
+
+Voorbeeld:
+```yaml
+action: ha_kiosk.load_url
+data:
+  device_id: <toestel>
+  url: /lovelace/camera
+```
+
+## Vergrendeling (zoals Fully's kiosk-modus)
+
+- **Zonder extra stappen**: zet in de instellingen *Kiosk vergrendelen* aan → Android vraagt het scherm vast te pinnen. Stel de app ook in als **startscherm** (knop in instellingen) zodat ze na een herstart terugkomt.
+- **Volledig dicht (aanbevolen voor wandtablets)**: maak de app *device owner*. Dat kan alleen op een tablet **zonder Google-account** (na fabrieksreset), eenmalig via een computer:
+  ```bash
+  adb shell dpm set-device-owner io.hakiosk.app/.AdminReceiver
+  ```
+  Daarna: vergrendelen zonder vraag, start automatisch, scherm echt uit, en updates installeren stil.
+  Terugdraaien: instellingen → *Device owner verwijderen*.
+
+## Nieuwe versie uitbrengen
+
+1. Verhoog `VERSION_CODE` en `VERSION_NAME` in `android/gradle.properties`.
+2. `scripts/build_apk.sh` (vereist Android SDK + `android/keystore.properties`).
+3. Werk de integratie in HA bij en herstart HA. De `update`-entity toont de nieuwe versie; tablets controleren ook zelf elk uur.
+
+**Bewaar `android/keystore/release.jks` en `android/keystore.properties` veilig** (ze staan in `.gitignore`).
+Een APK met een andere sleutel kan niet over de bestaande app heen geïnstalleerd worden.
+
+## Beveiliging
+
+- De download- en versie-URL zijn publiek (de APK bevat geen geheimen); de downloadmanager van Android kan niet inloggen.
+- Koppelen vraagt een code die alleen een beheerder in HA kan maken (6 cijfers, 10 min, eenmalig, na 5 foute pogingen vervallen).
+- Elke tablet krijgt een eigen token (in HA enkel als hash bewaard). Toestel verwijderen in HA = token ingetrokken.
