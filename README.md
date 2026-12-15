@@ -26,8 +26,8 @@ Je downloadt de app **vanuit Home Assistant zelf** (ook in de Companion app) en 
 3. Tik in HA op **Koppelcode maken**. Op de tablet zelf: tik **Open in Kiosk-app**. Anders: vul in de app het adres en de 6-cijferige code in (10 min geldig).
 4. De app toont het dashboard en de tablet verschijnt in HA als toestel.
 
-Instellingen op de tablet: **tik 5× linksboven** (binnen 3 s) → pincode (standaard `1234`, meteen wijzigen).
-Daar stel je in: dashboard-pad, scherm-uit-na-X-seconden, bewegingsdetectie + gevoeligheid, kiosk-vergrendeling, pincode.
+Instellingen beheer je in HA (zie hieronder). Op de tablet zelf: **tik 5× snel in de linkerbovenhoek** (binnen 3 s) → pincode (standaard `1234`).
+Daar kan je ook: dashboard-pad, scherm-uit-na-X-seconden, bewegingsdetectie + gevoeligheid, kiosk-vergrendeling, pincode.
 
 ## Wat je in Home Assistant krijgt (per tablet)
 
@@ -40,6 +40,19 @@ Daar stel je in: dashboard-pad, scherm-uit-na-X-seconden, bewegingsdetectie + ge
 | `sensor.<tablet>_light` | Lichtsensor (lux) |
 | `button.<tablet>_reload` | Dashboard herladen |
 | `update.<tablet>_app` | Toont nieuwe app-versie; **Installeren** werkt de tablet bij |
+
+**Instellingen van de app (onder *Configuratie* bij het toestel):**
+
+| Entity | Functie |
+|---|---|
+| `text.<tablet>_dashboard` | Welk dashboard de tablet toont (pad zoals `/lovelace/hal` of volledige URL) |
+| `number.<tablet>_screen_off_after` | Scherm uit na X seconden zonder aanraking/beweging (0 = nooit) |
+| `switch.<tablet>_motion_detection` | Scherm aan bij beweging via de camera |
+| `number.<tablet>_motion_sensitivity` | Gevoeligheid 1–10 |
+| `switch.<tablet>_kiosk_lock` | App vergrendelen (niet te verlaten) |
+| `text.<tablet>_settings_pin` | Nieuwe pincode (4–8 cijfers) voor het menu op de tablet; wordt nooit teruggetoond |
+
+Wijzigingen gelden meteen en blijven op de tablet bewaard. Enkel het adres van Home Assistant stel je op de tablet zelf in.
 
 Services: `ha_kiosk.speak` (tekst uitspreken), `ha_kiosk.load_url` (andere pagina tonen), `ha_kiosk.set_screen`.
 

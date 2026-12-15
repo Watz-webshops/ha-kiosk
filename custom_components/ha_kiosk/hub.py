@@ -87,6 +87,19 @@ class KioskDevice:
         await self.ws.send_json({"type": "command", "command": command, **params})
         return True
 
+    @property
+    def settings(self) -> dict[str, Any]:
+        """Settings as last reported by the tablet."""
+        value = self.state.get("settings")
+        return value if isinstance(value, dict) else {}
+
+    async def async_set_config(self, **settings: Any) -> None:
+        """Change settings on the tablet; it confirms by sending its new state."""
+        from homeassistant.exceptions import HomeAssistantError  # noqa: PLC0415
+
+        if not await self.async_send_command("set_config", settings=settings):
+            raise HomeAssistantError(f"{self.name} is offline")
+
 
 class KioskHub:
     """Holds all paired devices and pending pairing codes."""

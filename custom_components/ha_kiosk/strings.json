@@ -30,11 +30,23 @@
     "switch": {
       "screen": {
         "name": "Screen"
+      },
+      "motion_enabled": {
+        "name": "Motion detection"
+      },
+      "kiosk_lock": {
+        "name": "Kiosk lock"
       }
     },
     "number": {
       "brightness": {
         "name": "Brightness"
+      },
+      "screen_timeout": {
+        "name": "Screen off after"
+      },
+      "motion_sensitivity": {
+        "name": "Motion sensitivity"
       }
     },
     "button": {
@@ -45,6 +57,14 @@
     "update": {
       "app_update": {
         "name": "App"
+      }
+    },
+    "text": {
+      "dashboard_path": {
+        "name": "Dashboard"
+      },
+      "pin": {
+        "name": "Settings PIN"
       }
     }
   },

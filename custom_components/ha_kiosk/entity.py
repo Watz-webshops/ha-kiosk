@@ -41,6 +41,10 @@ class KioskEntity(Entity):
     def st(self) -> dict:
         return self.device.state
 
+    @property
+    def cfg(self) -> dict:
+        return self.device.settings
+
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(
             async_dispatcher_connect(self.hass, self.device.signal, self.async_write_ha_state)

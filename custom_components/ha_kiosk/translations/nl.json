@@ -30,11 +30,23 @@
     "switch": {
       "screen": {
         "name": "Scherm"
+      },
+      "motion_enabled": {
+        "name": "Bewegingsdetectie"
+      },
+      "kiosk_lock": {
+        "name": "Kiosk-vergrendeling"
       }
     },
     "number": {
       "brightness": {
         "name": "Helderheid"
+      },
+      "screen_timeout": {
+        "name": "Scherm uit na"
+      },
+      "motion_sensitivity": {
+        "name": "Gevoeligheid beweging"
       }
     },
     "button": {
@@ -45,6 +57,14 @@
     "update": {
       "app_update": {
         "name": "App"
+      }
+    },
+    "text": {
+      "dashboard_path": {
+        "name": "Dashboard"
+      },
+      "pin": {
+        "name": "Pincode instellingen"
       }
     }
   },

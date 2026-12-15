@@ -13,4 +13,4 @@ PAIRING_MAX_ATTEMPTS = 5
 STORAGE_KEY = f"{DOMAIN}.devices"
 STORAGE_VERSION = 1
 
-PLATFORMS = ["binary_sensor", "button", "number", "sensor", "switch", "update"]
+PLATFORMS = ["binary_sensor", "button", "number", "sensor", "switch", "text", "update"]

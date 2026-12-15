@@ -203,6 +203,12 @@ class MainActivity : ComponentActivity() {
             is UiCommand.Brightness -> { prefs.brightness = cmd.percent; applyBrightness(cmd.percent); publishState() }
             UiCommand.Reload -> webView?.reload()
             is UiCommand.LoadUrl -> webView?.loadUrl(resolveUrl(cmd.url))
+            is UiCommand.SettingsChanged -> {
+                if (cmd.dashboardChanged) webView?.loadUrl(prefs.dashboardUrl())
+                if (!prefs.kioskLock && isInLockTask()) runCatching { stopLockTask() } else applyKioskLock()
+                lastInteraction = System.currentTimeMillis()
+                askPermissions()  // camera, if motion detection was just switched on
+            }
             is UiCommand.ConfirmInstall -> {
                 if (isInLockTask()) runCatching { stopLockTask() }
                 startActivity(cmd.intent)

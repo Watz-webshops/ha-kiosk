@@ -19,6 +19,7 @@ object Protocol {
         val versionCode: Int,
         val kioskLocked: Boolean,
         val deviceOwner: Boolean,
+        val settings: KioskSettings? = null,
     )
 
     fun state(s: DeviceState): String {
@@ -34,6 +35,7 @@ object Protocol {
             .put("version_code", s.versionCode)
             .put("kiosk_locked", s.kioskLocked)
             .put("device_owner", s.deviceOwner)
+        s.settings?.let { d.put("settings", it.toJson()) }
         return JSONObject().put("type", "state").put("data", d).toString()
     }
 

@@ -141,9 +141,10 @@ class HaKioskPanel extends HTMLElement {
         <div class="card">
           <h2><span class="step">2</span>Installeren</h2>
           <ol>
-            <li>Tik op de melding "Download voltooid" (of open <b>Bestanden → Downloads</b>).</li>
+            <li>Open <b>Mijn bestanden → Downloads</b> en tik op het APK-bestand. (Vanuit de melding van de Home Assistant-app opent het op sommige toestellen, zoals Samsung, niet.)</li>
             <li>Android vraagt om <b>apps van deze bron toe te staan</b>: zet dit aan voor de Home Assistant-app of Bestanden.</li>
-            <li>Tik op <b>Installeren</b> en open daarna <b>HA Kiosk</b>.</li>
+            <li>Tik op <b>Installeren</b>. Waarschuwt Play Protect? Kies <b>Meer details → Toch installeren</b>.</li>
+            <li>Open daarna <b>HA Kiosk</b>.</li>
           </ol>
           <p class="sub">Volledig vergrendelen (device owner)? Zie de README: eenmalig één adb-commando.</p>
         </div>
@@ -154,7 +155,7 @@ class HaKioskPanel extends HTMLElement {
         <div class="card" style="grid-column: 1 / -1">
           <h2>Gekoppelde tablets</h2>
           <table><tbody>${rows}</tbody></table>
-          <p class="sub">Elke tablet verschijnt als toestel onder Instellingen → Apparaten → HA Kiosk, met scherm, helderheid, beweging, batterij en meer.</p>
+          <p class="sub">Elke tablet verschijnt als toestel onder Instellingen → Apparaten → HA Kiosk, met scherm, helderheid, beweging, batterij en alle instellingen van de app.</p>
         </div>
       </div>`;
 

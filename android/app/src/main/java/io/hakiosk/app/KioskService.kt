@@ -177,6 +177,7 @@ class KioskService : LifecycleService(), SensorEventListener {
                     versionCode = BuildConfig.VERSION_CODE,
                     kioskLocked = prefs.kioskLock,
                     deviceOwner = Kiosk.isDeviceOwner(this),
+                    settings = KioskSettings.from(prefs),
                 ),
             ),
         )
@@ -191,9 +192,25 @@ class KioskService : LifecycleService(), SensorEventListener {
             "reload" -> Bus.ui.emit(UiCommand.Reload)
             "load_url" -> p.optString("url").takeIf { it.isNotBlank() }?.let { Bus.ui.emit(UiCommand.LoadUrl(it)) }
             "speak" -> speak(p.optString("text"))
+            "set_config" -> applySettings(p.optJSONObject("settings") ?: return)
             "install_update" -> Log.i(TAG, Updater.installIfNewer(this, prefs, force = true))
             else -> Log.w(TAG, "unknown command ${cmd.name}")
         }
+    }
+
+    private suspend fun applySettings(json: org.json.JSONObject) {
+        val old = KioskSettings.from(prefs)
+        val new = old.merge(json)
+        prefs.save(new)
+        KioskSettings.validPin(json)?.let { prefs.pin = it }
+        if (new.motionEnabled != old.motionEnabled || new.motionSensitivity != old.motionSensitivity) {
+            stopMotion()
+            goForeground()
+            startMotion()
+            if (!new.motionEnabled) Bus.motion.value = false
+        }
+        Bus.ui.emit(UiCommand.SettingsChanged(dashboardChanged = new.dashboardPath != old.dashboardPath))
+        sendState()
     }
 
     private fun speak(text: String) {

@@ -13,6 +13,8 @@ sealed class UiCommand {
     data object Reload : UiCommand()
     data class LoadUrl(val url: String) : UiCommand()
     data class ConfirmInstall(val intent: Intent) : UiCommand()
+    /** Settings changed from HA: reload the dashboard if it changed, re-apply the kiosk lock. */
+    data class SettingsChanged(val dashboardChanged: Boolean) : UiCommand()
 }
 
 /** What the screen reports back, sent on to Home Assistant by the service. */
