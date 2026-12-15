@@ -63,9 +63,10 @@ data:
 
 ## Nieuwe versie uitbrengen
 
-1. Verhoog `VERSION_CODE` en `VERSION_NAME` in `android/gradle.properties`.
+1. Verhoog `VERSION_CODE` en `VERSION_NAME` in `android/gradle.properties`, en `version` in `custom_components/ha_kiosk/manifest.json`.
 2. `scripts/build_apk.sh` (vereist Android SDK + `android/keystore.properties`).
-3. Werk de integratie in HA bij en herstart HA. De `update`-entity toont de nieuwe versie; tablets controleren ook zelf elk uur.
+3. Commit en push, maak dan op GitHub een release met tag `vX.Y.Z`.
+4. HACS meldt de update in HA → installeren → HA herstarten. De `update`-entity per tablet toont dan de nieuwe app-versie (tablets kijken ook zelf elk uur).
 
 **Bewaar `android/keystore/release.jks` en `android/keystore.properties` veilig** (ze staan in `.gitignore`).
 Een APK met een andere sleutel kan niet over de bestaande app heen geïnstalleerd worden.
