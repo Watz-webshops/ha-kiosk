@@ -28,13 +28,14 @@ class SetupActivity : ComponentActivity() {
         val link = intent?.data
         val linkUrl = link?.getQueryParameter("url")
         val linkCode = link?.getQueryParameter("code")
+        val linkName = link?.getQueryParameter("name")?.take(60)?.takeIf { it.isNotBlank() }
 
         val form = Form(this)
         form.title("HA Kiosk koppelen")
         form.text("Open in Home Assistant de pagina Kiosk-app in de zijbalk en tik op Koppelcode maken.")
         val url = form.field("Adres van Home Assistant", linkUrl ?: prefs.haUrl.ifBlank { "http://homeassistant.local:8123" }, InputType.TYPE_TEXT_VARIATION_URI)
         val code = form.field("Koppelcode (6 cijfers)", linkCode ?: "", InputType.TYPE_CLASS_NUMBER)
-        val name = form.field("Naam van deze tablet", prefs.deviceName)
+        val name = form.field("Naam van deze tablet", linkName ?: prefs.deviceName)
         val status = form.text("")
         val button = form.button("Koppelen") {}
         button.setOnClickListener {

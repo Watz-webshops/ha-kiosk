@@ -164,11 +164,11 @@ class KioskHub:
     # ---- pairing ---------------------------------------------------------
 
     @callback
-    def create_pairing_code(self) -> tuple[str, float]:
+    def create_pairing_code(self, ttl: float = PAIRING_CODE_TTL) -> tuple[str, float]:
         now = time.time()
         self._pairing = {c: p for c, p in self._pairing.items() if p["expires"] > now}
         code = f"{secrets.randbelow(1_000_000):06d}"
-        expires = now + PAIRING_CODE_TTL
+        expires = now + ttl
         self._pairing[code] = {"expires": expires, "attempts": 0}
         return code, expires
 

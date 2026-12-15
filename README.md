@@ -21,6 +21,10 @@ Je downloadt de app **vanuit Home Assistant zelf** (ook in de Companion app) en 
 
 ## Een tablet instellen
 
+**Snelst, vanuit HA (toestellen met de Companion-app):** open **Kiosk-app** → *Installeren op toestellen met de Companion-app* en klik bij het toestel op **Installeren op dit toestel**. Het toestel krijgt een melding: tik **Installeren** (open de download, tik Installeren) en daarna **Koppelen**. De app koppelt dan vanzelf, met de naam van het toestel. Android vraagt altijd één bevestiging op het toestel zelf; alleen een MDM-systeem kan dat overslaan.
+
+**Handmatig:**
+
 1. Open op de tablet de Companion app (of de browser) → **Kiosk-app** → **Download de app (APK)**, of scan de QR-code.
 2. Open de download en sta **apps van deze bron** toe (eenmalige vraag van Android). Installeer.
 3. Tik in HA op **Koppelcode maken**. Op de tablet zelf: tik **Open in Kiosk-app**. Anders: vul in de app het adres en de 6-cijferige code in (10 min geldig).

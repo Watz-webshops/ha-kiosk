@@ -11,7 +11,7 @@ import voluptuous as vol
 from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv, device_registry as dr
 
@@ -38,6 +38,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             [StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=False)]
         )
         websocket_api.async_register_command(hass, ws_info)
+        websocket_api.async_register_command(hass, ws_companion_devices)
+        websocket_api.async_register_command(hass, ws_invite)
         websocket_api.async_register_command(hass, ws_pairing_code)
         websocket_api.async_register_command(hass, ws_set_config)
         websocket_api.async_register_command(hass, ws_command)
@@ -215,6 +217,104 @@ async def ws_pairing_code(
         result["link"] = link
         result["qr_svg"] = await hass.async_add_executor_job(_qr_svg, link)
     connection.send_result(msg["id"], result)
+
+
+# --- Install on a device through the Home Assistant Companion app -------------------------
+
+INVITE_TTL = 24 * 3600  # an invite's pairing code stays valid for a day
+
+
+def _companion_devices(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """Android phones/tablets with the Companion app, and whether HA Kiosk is already paired there."""
+    from homeassistant.util import slugify  # noqa: PLC0415
+
+    hub: KioskHub | None = hass.data.get(DOMAIN)
+    paired = {d.name.lower() for d in hub.devices.values()} if hub else set()
+    paired |= {f"{d.model}".lower() for d in hub.devices.values() if d.model} if hub else set()
+    result = []
+    for entry in hass.config_entries.async_entries("mobile_app"):
+        data = entry.data
+        if str(data.get("os_name", "")).lower() != "android":
+            continue
+        name = data.get("device_name") or entry.title
+        service = f"mobile_app_{slugify(name)}"
+        if not hass.services.has_service("notify", service):
+            continue
+        model = " ".join(x for x in (data.get("manufacturer"), data.get("model")) if x)
+        result.append({
+            "name": name,
+            "model": model,
+            "notify_service": service,
+            "paired": name.lower() in paired or model.lower() in paired,
+        })
+    return sorted(result, key=lambda d: d["name"].lower())
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "ha_kiosk/companion_devices"})
+@callback
+def ws_companion_devices(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    connection.send_result(msg["id"], {"devices": _companion_devices(hass)})
+
+
+def _intent_link(url: str, package: str | None = None) -> str:
+    """An Android intent: URI the Companion app opens with startActivity (not in its own web view)."""
+    scheme, rest = url.split("://", 1)
+    pkg = f"package={package};" if package else ""
+    return f"intent://{rest}#Intent;scheme={scheme};action=android.intent.action.VIEW;{pkg}end"
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ha_kiosk/invite",
+        vol.Required("notify_service"): cv.string,
+        vol.Required("ha_url"): vol.Match(r"^https?://[^\s#;]+$"),
+    }
+)
+@websocket_api.async_response
+async def ws_invite(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Send a notification to a Companion-app device: install HA Kiosk, then pair it in one tap."""
+    from urllib.parse import urlencode  # noqa: PLC0415
+
+    hub: KioskHub | None = hass.data.get(DOMAIN)
+    target = next((d for d in _companion_devices(hass) if d["notify_service"] == msg["notify_service"]), None)
+    apk = await hass.async_add_executor_job(read_apk_info)
+    if hub is None or target is None or apk is None:
+        connection.send_error(msg["id"], "not_found", "Toestel of APK niet gevonden")
+        return
+    base = msg["ha_url"].rstrip("/")
+    code, expires = hub.create_pairing_code(INVITE_TTL)
+    apk_url = f"{base}/api/ha_kiosk/download/{apk['filename']}"
+    pair_url = "hakiosk://pair?" + urlencode({"url": base, "code": code, "name": target["name"]})
+    await hass.services.async_call(
+        "notify",
+        target["notify_service"],
+        {
+            "title": "HA Kiosk installeren",
+            "message": (
+                "1. Tik op Installeren: de app wordt gedownload. Open de download en installeer. "
+                "2. Tik daarna op Koppelen: de app verbindt vanzelf met Home Assistant."
+            ),
+            "data": {
+                "tag": "ha_kiosk_install",
+                "sticky": "true",
+                "persistent": True,
+                "importance": "high",
+                "clickAction": _intent_link(apk_url),
+                "actions": [
+                    {"action": "URI", "title": "Installeren", "uri": _intent_link(apk_url)},
+                    {"action": "URI", "title": "Koppelen", "uri": _intent_link(pair_url, "io.hakiosk.app")},
+                ],
+            },
+        },
+        blocking=True,
+    )
+    connection.send_result(msg["id"], {"code": code, "expires": expires})
 
 
 # Commands the panel uses to manage one tablet. Only commands from this list are allowed.

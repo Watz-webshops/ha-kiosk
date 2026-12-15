@@ -51,6 +51,11 @@ class HaKioskPanel extends HTMLElement {
     } catch (e) {
       this._error = e.message || String(e);
     }
+    try {
+      this._companions = (await this._hass.callWS({ type: "ha_kiosk/companion_devices" })).devices;
+    } catch (e) {
+      this._companions = [];
+    }
     const active = this.shadowRoot.activeElement;
     if (active && ["INPUT", "SELECT"].includes(active.tagName)) return;
     this._render();
@@ -65,6 +70,35 @@ class HaKioskPanel extends HTMLElement {
     }
     setTimeout(() => this._load(), 800);
     this._render();
+  }
+
+  async _invite(service) {
+    try {
+      await this._hass.callWS({ type: "ha_kiosk/invite", notify_service: service, ha_url: this._origin });
+      this._toast = "Melding verstuurd: tik op het toestel op Installeren en daarna op Koppelen";
+    } catch (e) {
+      this._toast = "Fout: " + (e.message || e);
+    }
+    this._render();
+  }
+
+  _companionHtml() {
+    const list = this._companions || [];
+    const rows = list.length
+      ? list.map((c) => `
+          <tr>
+            <td>${this._esc(c.name)}<div class="sub">${this._esc(c.model)}</div></td>
+            <td>${c.paired ? "✅ HA Kiosk gekoppeld" : ""}</td>
+            <td><button class="${c.paired ? "secondary " : ""}small" data-invite="${this._esc(c.notify_service)}">${c.paired ? "Opnieuw sturen" : "Installeren op dit toestel"}</button></td>
+          </tr>`).join("")
+      : `<tr><td class="sub">Geen Android-toestellen met de Home Assistant Companion-app gevonden.</td></tr>`;
+    return `
+        <div class="card" style="grid-column: 1 / -1">
+          <h2>Installeren op toestellen met de Companion-app</h2>
+          <p class="sub">Kies een toestel: het krijgt een melding met twee knoppen. <b>Installeren</b> downloadt de app (open de download en tik op Installeren), daarna koppelt <b>Koppelen</b> de app vanzelf met dit Home Assistant. De koppeling blijft 24 uur geldig. Android vraagt altijd één bevestiging op het toestel zelf; zonder MDM kan geen app dat overslaan.</p>
+          <p class="sub">Adres dat het toestel gebruikt: <b>${this._esc(this._origin)}</b> (het adres waarmee je deze pagina nu opent).</p>
+          <table><tbody>${rows}</tbody></table>
+        </div>`;
   }
 
   async _command(deviceId, command) {
@@ -327,6 +361,7 @@ class HaKioskPanel extends HTMLElement {
           <h2><span class="step">3</span>Koppelen</h2>
           ${pairHtml}
         </div>
+        ${this._companionHtml()}
         <div class="card" style="grid-column: 1 / -1">
           <h2>Gekoppelde tablets</h2>
           <table><tbody>${rows}</tbody></table>
@@ -343,6 +378,8 @@ class HaKioskPanel extends HTMLElement {
         this._open = this._open === b.dataset.open ? null : b.dataset.open;
         this._render();
       }));
+    this.shadowRoot.querySelectorAll("[data-invite]").forEach((b) =>
+      b.addEventListener("click", () => this._invite(b.dataset.invite)));
     this.shadowRoot.querySelectorAll("[data-cmd]").forEach((b) =>
       b.addEventListener("click", () => this._command(b.dataset.dev, b.dataset.cmd)));
     this.shadowRoot.querySelectorAll("[data-opt]").forEach((el) =>
