@@ -108,13 +108,13 @@ class KioskService : LifecycleService(), SensorEventListener {
         ha.start()
 
         // Send state when the screen, motion or wake reason changes, and every 30 s as a heartbeat.
-        lifecycleScope.launch { combine(Bus.screen, Bus.motion, Bus.wake) { _, _, _ -> }.collect { sendState() } }
+        lifecycleScope.launch { combine(Bus.screen, Bus.motion, Bus.wake, Bus.updateStatus) { _, _, _, _ -> }.collect { sendState() } }
         lifecycleScope.launch { while (true) { delay(30_000); applyChargeLimit(); sendState() } }
         // Look for the device's charge-limit setting at start and every 10 minutes.
         lifecycleScope.launch { while (true) { scanCharge(); delay(600_000) } }
         lifecycleScope.launch { Bus.replies.collect { ha.send(Protocol.reply(it)) } }
         // Hourly update check (installs only when the integration offers a newer version).
-        lifecycleScope.launch { while (true) { delay(3_600_000); Updater.installIfNewer(this@KioskService, prefs) } }
+        lifecycleScope.launch { while (true) { delay(3_600_000); runCatching { Updater.installIfNewer(this@KioskService, prefs) } } }
 
         startMotion()
     }
@@ -182,6 +182,7 @@ class KioskService : LifecycleService(), SensorEventListener {
         val newCharging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
         val newPlugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
         batteryTemp = if (temp != Int.MIN_VALUE) temp / 10.0 else null
+        observeChargeStop(newBattery, status, newPlugged)
         if (newBattery != battery || newCharging != charging || newPlugged != plugged) {
             battery = newBattery
             charging = newCharging
@@ -249,6 +250,8 @@ class KioskService : LifecycleService(), SensorEventListener {
             "autostart" to Launcher.status(this),
             "device_secure" to Launcher.deviceSecure(this),
             "charge_limit" to chargeLimitState(),
+            "update_status" to Bus.updateStatus.value,
+            "install_allowed" to Updater.installAllowed(this),
         )
         extra.putAll(runCatching { systemInfo() }.getOrDefault(emptyMap()))
         ha.send(
@@ -301,7 +304,7 @@ class KioskService : LifecycleService(), SensorEventListener {
             "volume" -> setVolume(p.optInt("value", 50))
             "scan_charge_settings" -> { scanCharge(); sendState() }
             "set_config" -> applySettings(p.optJSONObject("settings") ?: return)
-            "install_update" -> Log.i(TAG, Updater.installIfNewer(this, prefs, force = true))
+            "install_update" -> installUpdate(p.optString("request_id"))
             else -> Log.w(TAG, "unknown command ${cmd.name}")
         }
     }
@@ -351,11 +354,28 @@ class KioskService : LifecycleService(), SensorEventListener {
         Log.i(TAG, "charge limit $ref=$target error=$chargeError")
     }
 
+    /** Plugged in, below 100 % and not charging: the device itself holds the battery here. */
+    private fun observeChargeStop(level: Int?, status: Int, plugged: Boolean) {
+        if (level == null || !plugged) return
+        val holding = status == BatteryManager.BATTERY_STATUS_NOT_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL || status == BatteryManager.BATTERY_STATUS_DISCHARGING
+        if (holding && level in 40..99) {
+            if (prefs.chargeObservedStop != level) { prefs.chargeObservedStop = level; prefs.chargeObservedAt = System.currentTimeMillis() }
+        } else if (status == BatteryManager.BATTERY_STATUS_CHARGING && level > prefs.chargeObservedStop && prefs.chargeObservedStop >= 0) {
+            prefs.chargeObservedStop = -1 // charging past the old stop: the limit changed or is off
+        }
+    }
+
     private fun chargeLimitState(): Map<String, Any?> {
         val ref = chargeRef()
         val value = ref?.let { ChargeLimit.read(this, it) }
         val (on, off) = ref?.let { chargeValues(it) } ?: ("1" to "0")
+        val stop = prefs.chargeObservedStop.takeIf { it >= 0 }
         return mapOf(
+            "description" to ChargeLimit.describe(ref, value, on, off, chargeFound),
+            "limit_percent" to ChargeLimit.limitPercent(chargeFound),
+            "observed_stop" to stop,
+            "observed_at" to (if (stop != null) prefs.chargeObservedAt / 1000 else null),
             "writable" to ChargeLimit.canWrite(this),
             "key" to ref,
             "value" to value,
@@ -365,6 +385,18 @@ class KioskService : LifecycleService(), SensorEventListener {
             "error" to chargeError,
             "candidates" to chargeFound,
         )
+    }
+
+    private fun installUpdate(requestId: String) {
+        lifecycleScope.launch {
+            val result = runCatching { Updater.installIfNewer(this@KioskService, prefs, force = true) }
+                .getOrElse { Updater.Result(false, "Update mislukt: ${it.message}") }
+            Log.i(TAG, "install_update: ${result.message}")
+            if (!result.ok) Bus.updateStatus.value = "failed: ${result.message}"
+            if (requestId.isNotEmpty()) {
+                Bus.replies.emit(Reply(requestId, if (result.ok) result.message else null, if (result.ok) null else result.message))
+            }
+        }
     }
 
     private fun reboot() {

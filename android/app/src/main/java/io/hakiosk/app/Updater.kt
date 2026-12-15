@@ -17,6 +17,11 @@ import java.security.MessageDigest
 object Updater {
     private val client = OkHttpClient()
 
+    data class Result(val ok: Boolean, val message: String)
+
+    /** Device owner installs silently; otherwise "Install unknown apps" must be allowed for this app. */
+    fun installAllowed(ctx: Context) = Kiosk.isDeviceOwner(ctx) || ctx.packageManager.canRequestPackageInstalls()
+
     data class Available(val versionCode: Int, val versionName: String, val sha256: String, val path: String)
 
     suspend fun check(prefs: Prefs): Available? = withContext(Dispatchers.IO) {
@@ -33,17 +38,22 @@ object Updater {
     }
 
     /** Returns a human-readable result. Installs silently as device owner, else Android asks once. */
-    suspend fun installIfNewer(ctx: Context, prefs: Prefs, force: Boolean = false): String = withContext(Dispatchers.IO) {
-        val available = check(prefs) ?: return@withContext "Geen update-informatie van Home Assistant"
-        if (!force && available.versionCode <= BuildConfig.VERSION_CODE) return@withContext "Al de nieuwste versie"
+    suspend fun installIfNewer(ctx: Context, prefs: Prefs, force: Boolean = false): Result = withContext(Dispatchers.IO) {
+        fun fail(msg: String) = Result(false, msg)
+        val available = check(prefs) ?: return@withContext fail("Geen update-informatie van Home Assistant")
+        if (!force && available.versionCode <= BuildConfig.VERSION_CODE) return@withContext Result(true, "Al de nieuwste versie")
+        if (!installAllowed(ctx)) {
+            return@withContext fail("Sta op de tablet 'Onbekende apps installeren' toe voor HA Kiosk (zie de controlelijst)")
+        }
+        Bus.updateStatus.value = "downloading"
 
         val bytes = client.newCall(Request.Builder().url(prefs.haUrl + available.path).build()).execute().use { r ->
-            if (!r.isSuccessful) return@withContext "Download mislukt (${r.code})"
+            if (!r.isSuccessful) return@withContext fail("Download mislukt (${r.code})")
             r.body!!.bytes()
         }
         if (available.sha256.isNotEmpty()) {
             val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-            if (!digest.equals(available.sha256, ignoreCase = true)) return@withContext "Controle (sha256) mislukt"
+            if (!digest.equals(available.sha256, ignoreCase = true)) return@withContext fail("Controle (sha256) mislukt")
         }
 
         val installer = ctx.packageManager.packageInstaller
@@ -60,7 +70,8 @@ object Updater {
             )
             session.commit(pi.intentSender)
         }
-        "Versie ${available.versionName} wordt geïnstalleerd"
+        Bus.updateStatus.value = "installing"
+        Result(true, "Versie ${available.versionName} wordt geïnstalleerd")
     }
 
     private const val TAG = "Updater"

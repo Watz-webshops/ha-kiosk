@@ -44,6 +44,11 @@ class StartupCheckActivity : ComponentActivity() {
         ) { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
 
         row(
+            Updater.installAllowed(this), "Onbekende apps installeren",
+            "Nodig om updates vanuit Home Assistant te installeren.", "Toestaan",
+        ) { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }
+
+        row(
             Launcher.isDefaultHome(this), "Startscherm (optioneel)",
             "Aanbevolen voor een wandtablet: de thuisknop brengt je dan terug naar de kiosk.", "Kiezen",
         ) { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }

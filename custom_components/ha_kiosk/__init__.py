@@ -184,6 +184,7 @@ async def ws_info(
                             "screen_on", "screensaver_on", "brightness", "wake_reason",
                             "seconds_until_screen_off", "seconds_until_screensaver",
                             "autostart_ok", "autostart", "device_owner", "url", "charge_limit",
+                            "update_status", "install_allowed",
                         )
                     },
                 }

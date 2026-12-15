@@ -59,7 +59,7 @@ class SettingsActivity : ComponentActivity() {
         }
         form.button("Zoeken naar update") {
             lifecycleScope.launch {
-                Toast.makeText(this@SettingsActivity, Updater.installIfNewer(this@SettingsActivity, prefs), Toast.LENGTH_LONG).show()
+                Toast.makeText(this@SettingsActivity, Updater.installIfNewer(this@SettingsActivity, prefs).message, Toast.LENGTH_LONG).show()
             }
         }
         form.button("Opnieuw koppelen") {

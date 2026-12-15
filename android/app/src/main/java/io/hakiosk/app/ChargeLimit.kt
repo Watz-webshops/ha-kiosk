@@ -71,6 +71,32 @@ object ChargeLimit {
     fun values(ref: String): Pair<String, String> =
         KNOWN.firstOrNull { it.ref == ref }?.let { it.on to it.off } ?: ("1" to "0")
 
+    private val PERCENT_KEY = Regex("(?i)(level|limit|percent|threshold|max|stop)")
+
+    /** A charge percentage the device reports in one of the found settings, if any. */
+    fun limitPercent(found: Map<String, String?>): Int? =
+        found.entries.firstOrNull { (k, v) -> PERCENT_KEY.containsMatchIn(k.substringAfter(':')) && v?.toIntOrNull() in 50..100 }
+            ?.value?.toIntOrNull()
+
+    /** Plain-language reading of the setting, in Dutch. */
+    fun describe(ref: String?, value: String?, on: String, off: String, found: Map<String, String?>): String {
+        if (ref == null) return "Geen laadbegrenzing-instelling gevonden"
+        val pct = limitPercent(found)
+        val state = when (value) {
+            null -> "niet ingesteld (standaard: uit)"
+            on -> "aan"
+            off -> "uit"
+            else -> "waarde $value"
+        }
+        val stops = when {
+            value != on -> ""
+            pct != null -> ", stopt bij $pct %"
+            ref == "global:protect_battery" -> ", stopt bij 85 % (One UI 6.1+: 80 %)"
+            else -> ""
+        }
+        return "Batterijbescherming $state$stops ($ref)"
+    }
+
     fun read(ctx: Context, ref: String): String? {
         if (!validRef(ref)) return null
         val (table, key) = ref.split(":", limit = 2)

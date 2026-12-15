@@ -124,10 +124,15 @@ class HaKioskPanel extends HTMLElement {
     if (!cl.writable) status = `<p class="warn">Toestemming nodig. Sluit de tablet eenmalig aan op een computer met USB-foutopsporing aan en voer uit:<br><code>adb shell pm grant io.hakiosk.app android.permission.WRITE_SECURE_SETTINGS</code></p>`;
     else if (!cl.key) status = `<p class="warn">Geen laadbegrenzings-instelling gevonden op dit toestel. Zet ze eens met de hand aan in de Android-instellingen en klik dan op <i>Opnieuw zoeken</i>.</p>`;
     else if (cl.error === "write_failed") status = `<p class="warn">Schrijven naar ${this._esc(cl.key)} is mislukt.</p>`;
-    else status = `<p class="sub">Instelling ${this._esc(cl.key)} = ${this._esc(cl.value ?? "–")} (${cl.active === true ? "aan" : cl.active === false ? "uit" : "onbekend"})</p>`;
+    else status = "";
+    const seen = cl.observed_stop != null
+      ? `Gezien: het toestel stopte met laden bij <b>${this._esc(cl.observed_stop)} %</b>${cl.observed_at ? " (" + this._esc(new Date(cl.observed_at * 1000).toLocaleString()) + ")" : ""}.`
+      : "Nog niet gezien dat het toestel het laden stopte.";
+    const now = `<p class="sub"><b>Nu ingesteld door het toestel:</b> ${this._esc(cl.description || "–")}<br>${seen}</p>`;
     return `
       <h3>Laadbegrenzing toestel</h3>
       <p class="sub">Zet de ingebouwde batterijbescherming van het toestel aan of uit (bv. Samsung <i>Batterij beschermen</i>, stopt rond 80-85 %). De app houdt de instelling vast.</p>
+      ${now}
       ${status}
       <label class="field toggle"><span>Laadbegrenzing aan</span>
         <input type="checkbox" data-dev="${id}" data-key="device_charge_limit" ${(cl.active ?? c.device_charge_limit === "on") ? "checked" : ""} ${cl.writable && cl.key ? "" : "disabled"}></label>
@@ -188,7 +193,9 @@ class HaKioskPanel extends HTMLElement {
             <p class="sub">Wakker door: ${this._esc(st.wake_reason || "–")} ·
               Automatisch opstarten: ${st.autostart_ok ? "✅ in orde" : "❌ niet in orde"}
               (boven andere apps ${yes(autostart.overlay)}, batterij ${yes(autostart.battery_optimization_ignored)}, startscherm ${yes(autostart.home_app)})</p>
-            ${autostart.device_secure ? `<p class="warn">Dit toestel heeft een pincode/vingerafdruk-vergrendeling. Zet die uit (Schermvergrendeling: Geen of Vegen), anders kan Android de kiosk vergrendelen.</p>` : ""}
+            ${st.update_status ? `<p class="sub">App-update: ${this._esc(st.update_status)}</p>` : ""}
+            ${st.install_allowed === false ? `<p class="warn">Updates vanuit HA: sta op de tablet <i>Onbekende apps installeren</i> toe voor HA Kiosk (controlelijst in de app).</p>` : ""}
+            ${autostart.device_secure ? `<p class="warn">Dit toestel heeft een pincode/vingerafdruk-vergrendeling. Android vraagt die telkens het scherm echt uitgaat (aan/uit-knop, of als de kiosk niet vooraan staat), en geen app kan dat overslaan. Zet ze uit (Schermvergrendeling: Geen of Vegen) voor een kiosk.</p>` : ""}
           </div>
           <div>${this._chargeHtml(d)}</div>
         </div>

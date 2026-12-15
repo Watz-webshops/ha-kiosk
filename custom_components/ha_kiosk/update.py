@@ -1,6 +1,7 @@
 """App version on the tablet versus the APK bundled with the integration."""
 
 from homeassistant.components.update import UpdateEntity, UpdateEntityFeature
+from homeassistant.exceptions import HomeAssistantError
 
 from .entity import KioskEntity, setup_platform_entities
 from .hub import read_apk_info
@@ -15,7 +16,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 
 class AppUpdate(KioskEntity, UpdateEntity):
-    _attr_supported_features = UpdateEntityFeature.INSTALL
+    _attr_supported_features = UpdateEntityFeature.INSTALL | UpdateEntityFeature.PROGRESS
     _attr_title = "HA Kiosk app"
 
     def __init__(self, device, key, latest):
@@ -26,5 +27,38 @@ class AppUpdate(KioskEntity, UpdateEntity):
     def installed_version(self):
         return self.st.get("app_version")
 
+    @property
+    def _status(self) -> str:
+        return self.st.get("update_status") or ""
+
+    @property
+    def in_progress(self):
+        return self._status in ("downloading", "installing", "waiting_for_user")
+
+    @property
+    def release_summary(self):
+        status = self._status
+        text = STATUS_TEXT.get(status)
+        if text is None and status.startswith("failed: "):
+            text = "Mislukt: " + status[8:]
+        if self.st.get("install_allowed") is False:
+            text = (text + " · " if text else "") + "Sta op de tablet 'Onbekende apps installeren' toe voor HA Kiosk"
+        return text
+
     async def async_install(self, version, backup, **kwargs) -> None:
-        await self.device.async_send_command("install_update")
+        if not self.device.connected:
+            raise HomeAssistantError(f"{self.device.name} is offline")
+        if "update_status" in self.st:
+            # 1.2.1+: the tablet answers with the result, so errors show in HA.
+            await self.device.async_request("install_update", timeout=120)
+        else:
+            await self.device.async_send_command("install_update")
+
+
+STATUS_TEXT = {
+    "downloading": "Downloaden…",
+    "installing": "Installeren…",
+    "waiting_for_user": "Bevestig de installatie op de tablet",
+    "installed": "Geïnstalleerd",
+    "cancelled": "Geannuleerd op de tablet",
+}

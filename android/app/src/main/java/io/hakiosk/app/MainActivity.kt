@@ -1,5 +1,6 @@
 package io.hakiosk.app
 
+import kotlinx.coroutines.flow.filterNotNull
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityManager
@@ -38,6 +39,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -137,6 +140,18 @@ class MainActivity : ComponentActivity() {
         Bus.noteActivity("start")
 
         lifecycleScope.launch { Bus.ui.collect(::onUiCommand) }
+        // Show Android's update confirmation when the kiosk is in front. Screen pinning is left
+        // first, else Android blocks the dialog; onResume pins again afterwards.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                Bus.pendingInstall.filterNotNull().collect { confirm ->
+                    Bus.pendingInstall.value = null
+                    setScreen(true)
+                    if (isInLockTask()) runCatching { stopLockTask() }
+                    runCatching { startActivity(confirm) }.onFailure { Bus.updateStatus.value = "failed: ${it.message}" }
+                }
+            }
+        }
         lifecycleScope.launch { while (true) { delay(1_000); tick() } }
 
         if (!prefs.startupCheckDone) startActivity(Intent(this, StartupCheckActivity::class.java))
@@ -281,12 +296,6 @@ class MainActivity : ComponentActivity() {
                 Bus.noteActivity("ha")
                 askPermissions()  // camera, if motion detection was just switched on
             }
-            is UiCommand.ConfirmInstall -> {
-                // Android shows the install dialog only outside screen pinning. Note: with a device
-                // PIN and "ask PIN before unpinning" on, Samsung locks here; see the start-up checklist.
-                if (isInLockTask()) runCatching { stopLockTask() }
-                startActivity(cmd.intent)
-            }
         }
     }
 
@@ -308,8 +317,10 @@ class MainActivity : ComponentActivity() {
         } else {
             blackout.visibility = View.VISIBLE
             setWindowBrightness(0.0f)
-            if (Kiosk.isAdminActive(this)) {
-                // Device admin: really switch the screen off (the kiosk shows over the lock screen again).
+            if (Kiosk.isAdminActive(this) && !Launcher.deviceSecure(this)) {
+                // Device admin without a device PIN: really switch the screen off (the kiosk shows over
+                // the lock screen again). With a PIN/fingerprint set, lockNow() would make the device
+                // ask for it, so the screen then stays black instead.
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 runCatching { Kiosk.dpm(this).lockNow() }
             }

@@ -117,6 +117,10 @@ class ChargeLimitStatusSensor(KioskEntity, SensorEntity):
     def extra_state_attributes(self):
         cl = self.st.get("charge_limit") or {}
         return {
+            "description": cl.get("description"),
+            "limit_percent": cl.get("limit_percent"),
+            "observed_stop_percent": cl.get("observed_stop"),
+            "observed_at": datetime.fromtimestamp(cl["observed_at"], timezone.utc).isoformat() if cl.get("observed_at") else None,
             "setting": cl.get("key"),
             "value": cl.get("value"),
             "found_settings": cl.get("candidates") or {},

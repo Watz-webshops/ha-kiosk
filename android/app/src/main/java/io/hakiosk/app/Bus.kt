@@ -12,7 +12,6 @@ sealed class UiCommand {
     data class Brightness(val percent: Int) : UiCommand()
     data object Reload : UiCommand()
     data class LoadUrl(val url: String) : UiCommand()
-    data class ConfirmInstall(val intent: Intent) : UiCommand()
     /** Settings changed from HA: reload the dashboard if it changed, re-apply lock, orientation. */
     data class SettingsChanged(val dashboardChanged: Boolean) : UiCommand()
     data object ScreensaverOn : UiCommand()
@@ -52,6 +51,10 @@ object Bus {
     /** Last touch/motion/command, epoch ms. Not collected: read when sending state. */
     @Volatile var lastInteraction: Long = System.currentTimeMillis()
     val replies = MutableSharedFlow<Reply>(extraBufferCapacity = 8)
+    /** Android's "install this update?" screen, waiting for the kiosk screen to show it. */
+    val pendingInstall = MutableStateFlow<Intent?>(null)
+    /** "", downloading, installing, waiting_for_user, installed, cancelled, failed: <reason> */
+    val updateStatus = MutableStateFlow("")
 
     /** Reset the idle timer. The reason is published at most every 30 s per reason to keep
      *  Home Assistant from being flooded by motion events. */

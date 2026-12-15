@@ -8,16 +8,28 @@ import android.util.Log
 
 class InstallResultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)) {
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)
+        val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+        Log.i("Updater", "install status $status $message")
+        when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION")
                 val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                // The kiosk screen leaves lock task first, else Android blocks the confirm dialog.
-                if (!Bus.ui.tryEmit(UiCommand.ConfirmInstall(confirm))) context.startActivity(confirm)
+                // The kiosk screen shows it when it is in front (it leaves screen pinning first, else
+                // Android blocks the dialog). Wake the screen and bring the kiosk to the front.
+                Bus.pendingInstall.value = confirm
+                Bus.updateStatus.value = "waiting_for_user"
+                Bus.noteActivity("ha")
+                Bus.ui.tryEmit(UiCommand.ScreenOn)
+                Launcher.bringToFront(context)
             }
-            PackageInstaller.STATUS_SUCCESS -> Log.i("Updater", "update installed")
-            else -> Log.w("Updater", "install failed: $status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
+            PackageInstaller.STATUS_SUCCESS -> Bus.updateStatus.value = "installed"
+            PackageInstaller.STATUS_FAILURE_ABORTED -> Bus.updateStatus.value = "cancelled"
+            PackageInstaller.STATUS_FAILURE_STORAGE -> Bus.updateStatus.value = "failed: te weinig opslagruimte"
+            PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
+                Bus.updateStatus.value = "failed: conflict met de geïnstalleerde app (andere sleutel?)"
+            else -> Bus.updateStatus.value = "failed: ${message ?: "status $status"}"
         }
     }
 }

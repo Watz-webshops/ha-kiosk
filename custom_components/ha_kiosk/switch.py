@@ -105,7 +105,9 @@ class DeviceChargeLimitSwitch(KioskEntity, SwitchEntity):
     @property
     def extra_state_attributes(self):
         cl = self._cl
-        return {k: cl.get(k) for k in ("key", "value", "on_value", "off_value", "error")}
+        attrs = {k: cl.get(k) for k in ("description", "key", "value", "on_value", "off_value", "error")}
+        attrs["observed_stop_percent"] = cl.get("observed_stop")
+        return attrs
 
     async def async_turn_on(self, **kwargs):
         await self.device.async_set_config(device_charge_limit="on")

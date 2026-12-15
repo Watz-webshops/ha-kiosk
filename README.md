@@ -31,7 +31,9 @@ Je downloadt de app **vanuit Home Assistant zelf** (ook in de Companion app) en 
 Instellingen beheer je in HA: per tablet via de entities, of in het paneel **Kiosk-app** → *Instellingen* bij het toestel.
 Op de tablet zelf: **tik 5× snel in eender welke hoek** (binnen 4 s) → pincode (standaard `1234`). Of druk in HA op de knop *Instellingen openen*.
 
-**Geen pincode-scherm:** zet op de tablet *Schermvergrendeling* op **Geen** of **Vegen**, en zet bij Samsung *Pincode vragen voor losmaken* (Vastzetten van apps) uit. Anders vraagt Android soms toch je code. De sensor `binary_sensor.<tablet>_device_secure` waarschuwt hiervoor.
+**Updates vanuit HA:** sta op de tablet *Onbekende apps installeren* toe voor HA Kiosk (staat in de controlelijst). Zonder device owner vraagt Android bij elke update één bevestiging op de tablet; de update-entity toont "Bevestig de installatie op de tablet" of waarom het mislukte.
+
+**Geen pincode-scherm:** zet op de tablet *Schermvergrendeling* op **Geen** of **Vegen**, en zet bij Samsung *Pincode vragen voor losmaken* (Vastzetten van apps) uit. Anders vraagt Android soms toch je code. De sensor `binary_sensor.<tablet>_device_secure` waarschuwt hiervoor. Met een pincode op het toestel vraagt Android die telkens het scherm echt uitgaat (aan/uit-knop, of als de kiosk niet vooraan staat); geen app kan dat overslaan. De kiosk zelf zet het scherm dan nooit echt uit, alleen zwart.
 
 ## Wat je in Home Assistant krijgt (per tablet)
 
@@ -87,7 +89,7 @@ Twee manieren om de batterij te sparen bij een tablet die altijd aan de lader ha
    adb shell pm grant io.hakiosk.app android.permission.WRITE_SECURE_SETTINGS
    ```
    De naam van die instelling verschilt per merk. De app zoekt ze zelf; `sensor.<tablet>_charge_limit_status` toont wat ze vond (attribuut `found_settings`). Klopt de automatische keuze niet, kies dan de juiste in `select.<tablet>_charge_limit_setting` (of in het paneel). Tip: zet de functie eens met de hand aan in Android en druk op *Laadinstellingen zoeken*: de instelling die verandert, is de juiste.
-   Het grenspercentage zelf (bv. 80 of 85 %) bepaalt het toestel, niet de app.
+   Het grenspercentage zelf (bv. 80 of 85 %) bepaalt het toestel, niet de app. Wat het toestel ingesteld heeft, zie je in het paneel en in de attributen `description` en `observed_stop_percent` (het percentage waarop de tablet echt stopte met laden terwijl ze aan de lader hing).
 2. **Slimme stekker**: werkt op elk toestel. HA zet de stekker uit bij `number.<tablet>_charge_stop_at` en weer aan bij `..._charge_start_at`.
 
 ## Vergrendeling (zoals Fully's kiosk-modus)

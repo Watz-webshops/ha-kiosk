@@ -85,4 +85,13 @@ class KioskSettingsTest {
         assertNull(ChargeLimit.pick("", mapOf("global:other" to "1")))
         assertEquals("1" to "0", ChargeLimit.values("global:protect_battery"))
     }
+
+    @Test fun chargeLimitDescription() {
+        assertEquals("Batterijbescherming aan, stopt bij 85 % (One UI 6.1+: 80 %) (global:protect_battery)",
+            ChargeLimit.describe("global:protect_battery", "1", "1", "0", emptyMap()))
+        assertEquals("Batterijbescherming aan, stopt bij 80 % (system:x)",
+            ChargeLimit.describe("system:x", "1", "1", "0", mapOf("system:charge_limit_level" to "80")))
+        assertEquals("Batterijbescherming uit (system:x)", ChargeLimit.describe("system:x", "0", "1", "0", emptyMap()))
+        assertEquals("Geen laadbegrenzing-instelling gevonden", ChargeLimit.describe(null, null, "1", "0", emptyMap()))
+    }
 }
