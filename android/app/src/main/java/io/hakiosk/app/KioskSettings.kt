@@ -14,6 +14,10 @@ data class KioskSettings(
     val screensaverBrightness: Int = 10,
     val orientation: String = "auto",
     val maintenance: Boolean = false,
+    val chargeLimit: String = "",
+    val chargeLimitKey: String = "",
+    val chargeLimitOn: String = "",
+    val chargeLimitOff: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("dashboard_path", dashboardPath)
@@ -25,11 +29,17 @@ data class KioskSettings(
         .put("screensaver_brightness", screensaverBrightness)
         .put("orientation", orientation)
         .put("maintenance", maintenance)
+        .put("device_charge_limit", chargeLimit)
+        .put("charge_limit_key", chargeLimitKey)
+        .put("charge_limit_on", chargeLimitOn)
+        .put("charge_limit_off", chargeLimitOff)
 
     /** Apply the keys present in [json]; unknown or invalid values are ignored. */
     fun merge(json: JSONObject): KioskSettings {
         fun int(key: String, current: Int, lo: Int, hi: Int) =
             if (json.has(key)) json.optInt(key, current).coerceIn(lo, hi) else current
+        fun value(key: String, current: String) =
+            json.optString(key, current).trim().takeIf { it.length <= 32 && it.none { c -> c.isISOControl() } } ?: current
         fun bool(key: String, current: Boolean) =
             if (json.has(key)) json.optBoolean(key, current) else current
         return copy(
@@ -42,6 +52,16 @@ data class KioskSettings(
             screensaverBrightness = int("screensaver_brightness", screensaverBrightness, 0, 100),
             orientation = json.optString("orientation", "").takeIf { it in ORIENTATIONS } ?: orientation,
             maintenance = bool("maintenance", maintenance),
+            chargeLimit = when (val v = json.opt("device_charge_limit")) {
+                true, "on" -> "on"
+                false, "off" -> "off"
+                "" -> ""
+                else -> chargeLimit
+            },
+            chargeLimitKey = json.optString("charge_limit_key", chargeLimitKey).trim()
+                .takeIf { it.isEmpty() || ChargeLimit.validRef(it) } ?: chargeLimitKey,
+            chargeLimitOn = value("charge_limit_on", chargeLimitOn),
+            chargeLimitOff = value("charge_limit_off", chargeLimitOff),
         )
     }
 
@@ -51,6 +71,7 @@ data class KioskSettings(
         fun from(p: Prefs) = KioskSettings(
             p.dashboardPath, p.screenTimeoutSec, p.motionEnabled, p.motionSensitivity, p.kioskLock,
             p.screensaverTimeoutSec, p.screensaverBrightness, p.orientation, p.maintenance,
+            p.chargeLimit, p.chargeLimitKey, p.chargeLimitOn, p.chargeLimitOff,
         )
 
         /** A new PIN from HA: 4-8 digits, else null. */
@@ -69,4 +90,8 @@ fun Prefs.save(s: KioskSettings) {
     screensaverBrightness = s.screensaverBrightness
     orientation = s.orientation
     maintenance = s.maintenance
+    chargeLimit = s.chargeLimit
+    chargeLimitKey = s.chargeLimitKey
+    chargeLimitOn = s.chargeLimitOn
+    chargeLimitOff = s.chargeLimitOff
 }

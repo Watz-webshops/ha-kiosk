@@ -65,4 +65,24 @@ class KioskSettingsTest {
         assertEquals("r1", r.getString("request_id"))
         assertTrue(r.isNull("data"))
     }
+
+    @Test fun chargeLimitSettings() {
+        val s = base.merge(JSONObject().put("device_charge_limit", true).put("charge_limit_key", "global:protect_battery")
+            .put("charge_limit_on", "2"))
+        assertEquals("on", s.chargeLimit)
+        assertEquals("global:protect_battery", s.chargeLimitKey)
+        assertEquals("2", s.chargeLimitOn)
+        assertEquals("off", s.merge(JSONObject().put("device_charge_limit", "off")).chargeLimit)
+        // Invalid names are ignored; an empty name means "detect".
+        assertEquals("global:protect_battery", s.merge(JSONObject().put("charge_limit_key", "bad key; rm")).chargeLimitKey)
+        assertEquals("", s.merge(JSONObject().put("charge_limit_key", "")).chargeLimitKey)
+        assertEquals("on", s.toJson().getString("device_charge_limit"))
+    }
+
+    @Test fun chargeLimitPick() {
+        assertEquals("global:protect_battery", ChargeLimit.pick("", mapOf("global:protect_battery" to "0")))
+        assertEquals("system:x_limit", ChargeLimit.pick("system:x_limit", emptyMap()))
+        assertNull(ChargeLimit.pick("", mapOf("global:other" to "1")))
+        assertEquals("1" to "0", ChargeLimit.values("global:protect_battery"))
+    }
 }

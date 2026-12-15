@@ -97,8 +97,9 @@ class HaKioskPanel extends HTMLElement {
       .map((e) => `<option value="${this._esc(e)}">${this._esc(this._hass.states[e].attributes.friendly_name || e)}</option>`).join("");
     const plug = o.charger_entity && this._hass.states[o.charger_entity];
     return `
-      <h3>Laden (batterij sparen)</h3>
-      <p class="sub">Android laat een app het laden niet pauzeren. Steek de lader in een slimme stekker: HA zet die uit bij het maximum en weer aan bij het minimum.</p>
+      ${this._deviceChargeHtml(d)}
+      <h3>Laden via slimme stekker</h3>
+      <p class="sub">Werkt op elk toestel: HA zet de stekker uit bij het maximum en weer aan bij het minimum.</p>
       <label class="field"><span>Laadstekker</span>
         <input type="text" list="plugs-${id}" data-dev="${id}" data-opt="charger_entity" value="${this._esc(o.charger_entity || "")}" placeholder="switch.lader_tablet">
         <small>${plug ? "Nu: " + this._esc(plug.state) : (o.charger_entity ? "Entity niet gevonden" : "Leeg = uit")}</small></label>
@@ -107,6 +108,36 @@ class HaKioskPanel extends HTMLElement {
         <span><input type="number" data-dev="${id}" data-opt="charge_min" min="5" max="95" step="5" value="${this._esc(o.charge_min ?? 20)}"> %</span></label>
       <label class="field"><span>Laden stoppen bij</span>
         <span><input type="number" data-dev="${id}" data-opt="charge_max" min="10" max="100" step="5" value="${this._esc(o.charge_max ?? 80)}"> %</span></label>`;
+  }
+
+  _deviceChargeHtml(d) {
+    if (!d.connected) return "";
+    const cl = (d.state || {}).charge_limit;
+    if (!cl) return `<h3>Laadbegrenzing toestel</h3><p class="sub">Werk de app bij om de laadbegrenzing van het toestel te gebruiken.</p>`;
+    const c = d.settings || {};
+    const id = this._esc(d.device_id);
+    const found = Object.entries(cl.candidates || {});
+    const keys = [...new Set(["global:protect_battery", ...found.map(([k]) => k), c.charge_limit_key].filter(Boolean))];
+    const opts = [`<option value="" ${!c.charge_limit_key ? "selected" : ""}>Automatisch${!c.charge_limit_key && cl.key ? " (" + this._esc(cl.key) + ")" : ""}</option>`]
+      .concat(keys.map((k) => `<option value="${this._esc(k)}" ${c.charge_limit_key === k ? "selected" : ""}>${this._esc(k)}${k in (cl.candidates || {}) ? " = " + this._esc(cl.candidates[k]) : ""}</option>`)).join("");
+    let status;
+    if (!cl.writable) status = `<p class="warn">Toestemming nodig. Sluit de tablet eenmalig aan op een computer met USB-foutopsporing aan en voer uit:<br><code>adb shell pm grant io.hakiosk.app android.permission.WRITE_SECURE_SETTINGS</code></p>`;
+    else if (!cl.key) status = `<p class="warn">Geen laadbegrenzings-instelling gevonden op dit toestel. Zet ze eens met de hand aan in de Android-instellingen en klik dan op <i>Opnieuw zoeken</i>.</p>`;
+    else if (cl.error === "write_failed") status = `<p class="warn">Schrijven naar ${this._esc(cl.key)} is mislukt.</p>`;
+    else status = `<p class="sub">Instelling ${this._esc(cl.key)} = ${this._esc(cl.value ?? "–")} (${cl.active === true ? "aan" : cl.active === false ? "uit" : "onbekend"})</p>`;
+    return `
+      <h3>Laadbegrenzing toestel</h3>
+      <p class="sub">Zet de ingebouwde batterijbescherming van het toestel aan of uit (bv. Samsung <i>Batterij beschermen</i>, stopt rond 80-85 %). De app houdt de instelling vast.</p>
+      ${status}
+      <label class="field toggle"><span>Laadbegrenzing aan</span>
+        <input type="checkbox" data-dev="${id}" data-key="device_charge_limit" ${(cl.active ?? c.device_charge_limit === "on") ? "checked" : ""} ${cl.writable && cl.key ? "" : "disabled"}></label>
+      <label class="field"><span>Instelling</span>
+        <select data-dev="${id}" data-key="charge_limit_key">${opts}</select>
+        <small>Gevonden op het toestel: ${found.length ? found.map(([k, v]) => this._esc(k) + "=" + this._esc(v)).join(", ") : "geen"}</small></label>
+      <label class="field"><span>Waarde aan / uit</span>
+        <span><input type="text" data-dev="${id}" data-key="charge_limit_on" value="${this._esc(c.charge_limit_on || "")}" placeholder="${this._esc(cl.on_value ?? "1")}" style="width:5em">
+        <input type="text" data-dev="${id}" data-key="charge_limit_off" value="${this._esc(c.charge_limit_off || "")}" placeholder="${this._esc(cl.off_value ?? "0")}" style="width:5em"></span></label>
+      <button class="secondary small" data-dev="${id}" data-cmd="scan_charge_settings">Opnieuw zoeken</button>`;
   }
 
   _settingsHtml(d) {

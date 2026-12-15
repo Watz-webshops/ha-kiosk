@@ -183,7 +183,7 @@ async def ws_info(
                         for k in (
                             "screen_on", "screensaver_on", "brightness", "wake_reason",
                             "seconds_until_screen_off", "seconds_until_screensaver",
-                            "autostart_ok", "autostart", "device_owner", "url",
+                            "autostart_ok", "autostart", "device_owner", "url", "charge_limit",
                         )
                     },
                 }
@@ -220,6 +220,7 @@ async def ws_pairing_code(
 PANEL_COMMANDS = {
     "screen_on", "screen_off", "screensaver_on", "screensaver_off", "reload", "load_start_url",
     "restart_app", "clear_cache", "to_foreground", "open_settings", "trigger_motion", "install_update",
+    "scan_charge_settings",
 }
 
 

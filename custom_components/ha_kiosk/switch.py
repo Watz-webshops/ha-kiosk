@@ -17,6 +17,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             SettingSwitch(d, "motion_enabled", "mdi:motion-sensor"),
             SettingSwitch(d, "kiosk_lock", "mdi:lock"),
             SettingSwitch(d, "maintenance", "mdi:wrench"),
+            DeviceChargeLimitSwitch(d, "device_charge_limit"),
         ],
     )
 
@@ -76,3 +77,38 @@ class SettingSwitch(KioskEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs):
         await self.device.async_set_config(**{self._key: False})
+
+
+class DeviceChargeLimitSwitch(KioskEntity, SwitchEntity):
+    """The device's own charge limit (e.g. Samsung "Protect battery"), via a system setting.
+
+    Needs a one-time adb grant of WRITE_SECURE_SETTINGS on the tablet."""
+
+    _attr_icon = "mdi:battery-heart-variant"
+
+    @property
+    def _cl(self) -> dict:
+        return self.st.get("charge_limit") or {}
+
+    @property
+    def available(self):
+        return super().available and bool(self._cl.get("key")) and bool(self._cl.get("writable"))
+
+    @property
+    def is_on(self):
+        active = self._cl.get("active")
+        if active is not None:
+            return active
+        wanted = self.cfg.get("device_charge_limit")
+        return {"on": True, "off": False}.get(wanted)
+
+    @property
+    def extra_state_attributes(self):
+        cl = self._cl
+        return {k: cl.get(k) for k in ("key", "value", "on_value", "off_value", "error")}
+
+    async def async_turn_on(self, **kwargs):
+        await self.device.async_set_config(device_charge_limit="on")
+
+    async def async_turn_off(self, **kwargs):
+        await self.device.async_set_config(device_charge_limit="off")

@@ -40,6 +40,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             StateSensor(d, "wifi_rssi", device_class=SensorDeviceClass.SIGNAL_STRENGTH,
                         unit=SIGNAL_STRENGTH_DECIBELS_MILLIWATT, category=DIAG),
             WakeReasonSensor(d, "wake_reason"),
+            ChargeLimitStatusSensor(d, "charge_limit_status"),
         ],
     )
 
@@ -85,4 +86,39 @@ class WakeReasonSensor(KioskEntity, SensorEntity):
             "since": datetime.fromtimestamp(ts, timezone.utc).isoformat() if ts else None,
             "seconds_until_screensaver": self.st.get("seconds_until_screensaver"),
             "seconds_until_screen_off": self.st.get("seconds_until_screen_off"),
+        }
+
+
+ADB_GRANT = "adb shell pm grant io.hakiosk.app android.permission.WRITE_SECURE_SETTINGS"
+
+
+class ChargeLimitStatusSensor(KioskEntity, SensorEntity):
+    """Whether the app can manage the device's own charge limit, and the settings it found."""
+
+    _attr_icon = "mdi:battery-sync"
+    _attr_entity_category = DIAG
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["ok", "no_permission", "no_setting", "write_failed"]
+
+    @property
+    def native_value(self):
+        cl = self.st.get("charge_limit")
+        if not isinstance(cl, dict):
+            return None
+        if cl.get("error") in self._attr_options:
+            return cl["error"]
+        if not cl.get("key"):
+            return "no_setting"
+        if not cl.get("writable"):
+            return "no_permission"
+        return "ok"
+
+    @property
+    def extra_state_attributes(self):
+        cl = self.st.get("charge_limit") or {}
+        return {
+            "setting": cl.get("key"),
+            "value": cl.get("value"),
+            "found_settings": cl.get("candidates") or {},
+            "grant_command": ADB_GRANT,
         }

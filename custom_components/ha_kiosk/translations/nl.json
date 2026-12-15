@@ -50,6 +50,15 @@
           "ha": "Home Assistant",
           "start": "App gestart"
         }
+      },
+      "charge_limit_status": {
+        "name": "Laadbegrenzing status",
+        "state": {
+          "ok": "In orde",
+          "no_permission": "Toestemming nodig (adb)",
+          "no_setting": "Geen instelling gevonden",
+          "write_failed": "Schrijven mislukt"
+        }
       }
     },
     "binary_sensor": {
@@ -90,6 +99,9 @@
       },
       "maintenance": {
         "name": "Onderhoudsmodus"
+      },
+      "device_charge_limit": {
+        "name": "Laadbegrenzing toestel"
       }
     },
     "number": {
@@ -142,6 +154,9 @@
       },
       "reboot": {
         "name": "Apparaat herstarten"
+      },
+      "scan_charge_settings": {
+        "name": "Laadinstellingen zoeken"
       }
     },
     "select": {
@@ -154,6 +169,12 @@
           "reverse_portrait": "Staand (omgekeerd)",
           "reverse_landscape": "Liggend (omgekeerd)"
         }
+      },
+      "charge_limit_key": {
+        "name": "Laadbegrenzing: instelling",
+        "state": {
+          "auto": "Automatisch"
+        }
       }
     },
     "text": {
@@ -165,6 +186,12 @@
       },
       "charger_entity": {
         "name": "Laadstekker"
+      },
+      "charge_limit_on": {
+        "name": "Laadbegrenzing: waarde aan"
+      },
+      "charge_limit_off": {
+        "name": "Laadbegrenzing: waarde uit"
       }
     },
     "update": {

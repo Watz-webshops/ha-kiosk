@@ -79,6 +79,25 @@ class Prefs(context: Context) {
         get() = p.getBoolean("maintenance", false)
         set(v) = p.edit().putBoolean("maintenance", v).apply()
 
+    /** Device charge limit wanted by HA: "" = leave alone, "on" or "off". */
+    var chargeLimit: String
+        get() = p.getString("charge_limit", "") ?: ""
+        set(v) = p.edit().putString("charge_limit", v).apply()
+
+    /** System setting for the charge limit, "table:key"; "" = detect. */
+    var chargeLimitKey: String
+        get() = p.getString("charge_limit_key", "") ?: ""
+        set(v) = p.edit().putString("charge_limit_key", v).apply()
+
+    /** Values written for on and off; "" = the default for the setting. */
+    var chargeLimitOn: String
+        get() = p.getString("charge_limit_on", "") ?: ""
+        set(v) = p.edit().putString("charge_limit_on", v).apply()
+
+    var chargeLimitOff: String
+        get() = p.getString("charge_limit_off", "") ?: ""
+        set(v) = p.edit().putString("charge_limit_off", v).apply()
+
     var startupCheckDone: Boolean
         get() = p.getBoolean("startup_check_done", false)
         set(v) = p.edit().putBoolean("startup_check_done", v).apply()

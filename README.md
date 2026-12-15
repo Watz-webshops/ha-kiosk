@@ -78,6 +78,18 @@ data:
   url: /lovelace/camera
 ```
 
+## Laadbegrenzing
+
+Twee manieren om de batterij te sparen bij een tablet die altijd aan de lader hangt:
+
+1. **Ingebouwde laadbegrenzing van het toestel** (bv. Samsung *Batterij beschermen*, stopt rond 80-85 %). De app zet die aan of uit via `switch.<tablet>_device_charge_limit` en houdt ze vast. Android geeft apps die toestemming niet zomaar. Eenmalig via een computer (USB-foutopsporing aan):
+   ```bash
+   adb shell pm grant io.hakiosk.app android.permission.WRITE_SECURE_SETTINGS
+   ```
+   De naam van die instelling verschilt per merk. De app zoekt ze zelf; `sensor.<tablet>_charge_limit_status` toont wat ze vond (attribuut `found_settings`). Klopt de automatische keuze niet, kies dan de juiste in `select.<tablet>_charge_limit_setting` (of in het paneel). Tip: zet de functie eens met de hand aan in Android en druk op *Laadinstellingen zoeken*: de instelling die verandert, is de juiste.
+   Het grenspercentage zelf (bv. 80 of 85 %) bepaalt het toestel, niet de app.
+2. **Slimme stekker**: werkt op elk toestel. HA zet de stekker uit bij `number.<tablet>_charge_stop_at` en weer aan bij `..._charge_start_at`.
+
 ## Vergrendeling (zoals Fully's kiosk-modus)
 
 - **Zonder extra stappen**: zet in de instellingen *Kiosk vergrendelen* aan → Android vraagt het scherm vast te pinnen. Stel de app ook in als **startscherm** (knop in instellingen) zodat ze na een herstart terugkomt.

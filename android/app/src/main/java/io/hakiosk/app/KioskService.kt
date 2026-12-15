@@ -41,6 +41,8 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
@@ -107,7 +109,9 @@ class KioskService : LifecycleService(), SensorEventListener {
 
         // Send state when the screen, motion or wake reason changes, and every 30 s as a heartbeat.
         lifecycleScope.launch { combine(Bus.screen, Bus.motion, Bus.wake) { _, _, _ -> }.collect { sendState() } }
-        lifecycleScope.launch { while (true) { delay(30_000); sendState() } }
+        lifecycleScope.launch { while (true) { delay(30_000); applyChargeLimit(); sendState() } }
+        // Look for the device's charge-limit setting at start and every 10 minutes.
+        lifecycleScope.launch { while (true) { scanCharge(); delay(600_000) } }
         lifecycleScope.launch { Bus.replies.collect { ha.send(Protocol.reply(it)) } }
         // Hourly update check (installs only when the integration offers a newer version).
         lifecycleScope.launch { while (true) { delay(3_600_000); Updater.installIfNewer(this@KioskService, prefs) } }
@@ -244,6 +248,7 @@ class KioskService : LifecycleService(), SensorEventListener {
             "autostart_ok" to Launcher.autostartOk(this),
             "autostart" to Launcher.status(this),
             "device_secure" to Launcher.deviceSecure(this),
+            "charge_limit" to chargeLimitState(),
         )
         extra.putAll(runCatching { systemInfo() }.getOrDefault(emptyMap()))
         ha.send(
@@ -294,6 +299,7 @@ class KioskService : LifecycleService(), SensorEventListener {
             "media_pause" -> player?.takeIf { it.isPlaying }?.let { it.pause(); mediaState = "paused"; sendState() }
             "media_play" -> player?.takeIf { mediaState == "paused" }?.let { it.start(); mediaState = "playing"; sendState() }
             "volume" -> setVolume(p.optInt("value", 50))
+            "scan_charge_settings" -> { scanCharge(); sendState() }
             "set_config" -> applySettings(p.optJSONObject("settings") ?: return)
             "install_update" -> Log.i(TAG, Updater.installIfNewer(this, prefs, force = true))
             else -> Log.w(TAG, "unknown command ${cmd.name}")
@@ -312,7 +318,53 @@ class KioskService : LifecycleService(), SensorEventListener {
             if (!new.motionEnabled) Bus.motion.value = false
         }
         Bus.ui.emit(UiCommand.SettingsChanged(dashboardChanged = new.dashboardPath != old.dashboardPath))
+        if (new.chargeLimitKey != old.chargeLimitKey) scanCharge()
+        applyChargeLimit()
         sendState()
+    }
+
+    // --- Device charge limit -----------------------------------------------------------------
+
+    @Volatile private var chargeFound: Map<String, String?> = emptyMap()
+    @Volatile private var chargeError: String? = null
+
+    private suspend fun scanCharge() {
+        chargeFound = withContext(Dispatchers.IO) { ChargeLimit.scan(this@KioskService) }
+    }
+
+    private fun chargeRef(): String? = ChargeLimit.pick(prefs.chargeLimitKey, chargeFound)
+
+    private fun chargeValues(ref: String): Pair<String, String> {
+        val (on, off) = ChargeLimit.values(ref)
+        return prefs.chargeLimitOn.ifBlank { on } to prefs.chargeLimitOff.ifBlank { off }
+    }
+
+    /** Keep the device setting at what HA asked for (some systems reset it). */
+    private fun applyChargeLimit() {
+        val wanted = prefs.chargeLimit.takeIf { it == "on" || it == "off" } ?: return
+        val ref = chargeRef() ?: run { chargeError = "no_setting"; return }
+        if (!ChargeLimit.canWrite(this)) { chargeError = "no_permission"; return }
+        val (on, off) = chargeValues(ref)
+        val target = if (wanted == "on") on else off
+        if (ChargeLimit.read(this, ref) == target) { chargeError = null; return }
+        chargeError = if (ChargeLimit.write(this, ref, target)) null else "write_failed"
+        Log.i(TAG, "charge limit $ref=$target error=$chargeError")
+    }
+
+    private fun chargeLimitState(): Map<String, Any?> {
+        val ref = chargeRef()
+        val value = ref?.let { ChargeLimit.read(this, it) }
+        val (on, off) = ref?.let { chargeValues(it) } ?: ("1" to "0")
+        return mapOf(
+            "writable" to ChargeLimit.canWrite(this),
+            "key" to ref,
+            "value" to value,
+            "on_value" to on,
+            "off_value" to off,
+            "active" to when (value) { null -> null; on -> true; off -> false; else -> null },
+            "error" to chargeError,
+            "candidates" to chargeFound,
+        )
     }
 
     private fun reboot() {
