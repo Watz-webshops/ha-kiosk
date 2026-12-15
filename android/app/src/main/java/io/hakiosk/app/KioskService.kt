@@ -1,6 +1,7 @@
 package io.hakiosk.app
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -9,17 +10,30 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageFormat
+import android.graphics.Matrix
+import android.graphics.Rect
+import android.graphics.YuvImage
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
+import android.os.StatFs
 import android.speech.tts.TextToSpeech
+import android.util.Base64
 import android.util.Log
 import android.util.Size
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -31,12 +45,17 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.util.Locale
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
 
 /**
  * Foreground service: live connection with Home Assistant, sensors (battery, light, camera
- * motion) and text-to-speech. Screen commands are passed to MainActivity through [Bus].
+ * motion, memory, storage, wifi), text-to-speech, media playback and camera snapshots.
+ * Screen commands are passed to MainActivity through [Bus].
  */
 class KioskService : LifecycleService(), SensorEventListener {
     private lateinit var prefs: Prefs
@@ -46,14 +65,22 @@ class KioskService : LifecycleService(), SensorEventListener {
 
     private var battery: Int? = null
     private var charging: Boolean? = null
+    private var plugged: Boolean? = null
+    private var batteryTemp: Double? = null
     private var light: Float? = null
     private var lastSentLight: Float? = null
 
     private val detector = MotionDetector()
     private val cameraExecutor = Executors.newSingleThreadExecutor()
     private var cameraProvider: ProcessCameraProvider? = null
+    @Volatile private var cameraBound = false
     private var lastFrameAt = 0L
     private var motionClearJob: Job? = null
+    private val pendingSnapshots = ConcurrentLinkedQueue<String>()
+
+    private var player: MediaPlayer? = null
+    private var mediaState = "idle"
+    private var mediaUrl: String? = null
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = readBattery(intent)
@@ -78,9 +105,10 @@ class KioskService : LifecycleService(), SensorEventListener {
         ha = HaConnection(prefs, lifecycleScope, onConnected = ::sendState, onCommand = ::handleCommand)
         ha.start()
 
-        // Send state whenever the screen or motion changes, and every minute as a heartbeat.
-        lifecycleScope.launch { combine(Bus.screen, Bus.motion) { _, _ -> }.collect { sendState() } }
-        lifecycleScope.launch { while (true) { delay(60_000); sendState() } }
+        // Send state when the screen, motion or wake reason changes, and every 30 s as a heartbeat.
+        lifecycleScope.launch { combine(Bus.screen, Bus.motion, Bus.wake) { _, _, _ -> }.collect { sendState() } }
+        lifecycleScope.launch { while (true) { delay(30_000); sendState() } }
+        lifecycleScope.launch { Bus.replies.collect { ha.send(Protocol.reply(it)) } }
         // Hourly update check (installs only when the integration offers a newer version).
         lifecycleScope.launch { while (true) { delay(3_600_000); Updater.installIfNewer(this@KioskService, prefs) } }
 
@@ -90,10 +118,14 @@ class KioskService : LifecycleService(), SensorEventListener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         // Called again from the activity in the foreground: upgrade to the camera type if allowed.
-        goForeground()
-        if (intent?.action == ACTION_RESTART) {
-            ha.stop(); ha.start()
-            stopMotion(); startMotion()
+        when (intent?.action) {
+            ACTION_RESTART -> {
+                goForeground()
+                ha.stop(); ha.start()
+                stopMotion(); startMotion()
+            }
+            ACTION_CAMERA -> if (!cameraBound && prefs.motionEnabled) { goForeground(); startMotion() }
+            else -> goForeground()
         }
         return START_STICKY
     }
@@ -101,6 +133,7 @@ class KioskService : LifecycleService(), SensorEventListener {
     override fun onDestroy() {
         ha.stop()
         stopMotion()
+        stopMedia()
         cameraExecutor.shutdown()
         runCatching { unregisterReceiver(batteryReceiver) }
         getSystemService(SensorManager::class.java)?.unregisterListener(this)
@@ -140,11 +173,15 @@ class KioskService : LifecycleService(), SensorEventListener {
         val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
         val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
         val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        val temp = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
         val newBattery = if (level >= 0) level * 100 / scale else null
         val newCharging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
-        if (newBattery != battery || newCharging != charging) {
+        val newPlugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        batteryTemp = if (temp != Int.MIN_VALUE) temp / 10.0 else null
+        if (newBattery != battery || newCharging != charging || newPlugged != plugged) {
             battery = newBattery
             charging = newCharging
+            plugged = newPlugged
             if (::ha.isInitialized) sendState()
         }
     }
@@ -159,10 +196,56 @@ class KioskService : LifecycleService(), SensorEventListener {
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
+    private fun secondsLeft(timeoutSec: Int): Int? {
+        if (timeoutSec <= 0 || prefs.maintenance) return null
+        val idle = (System.currentTimeMillis() - Bus.lastInteraction) / 1000
+        return (timeoutSec - idle).toInt().coerceAtLeast(0)
+    }
+
+    private fun systemInfo(): Map<String, Any?> {
+        val mem = ActivityManager.MemoryInfo().also { getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
+        val stat = StatFs(filesDir.absolutePath)
+        val audio = getSystemService(AudioManager::class.java)
+        val maxVol = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        @Suppress("DEPRECATION")
+        val rssi = runCatching { applicationContext.getSystemService(WifiManager::class.java).connectionInfo.rssi }
+            .getOrNull()?.takeIf { it > -127 && it < 0 }
+        fun mb(bytes: Long) = (bytes / 1_048_576.0 * 10).roundToInt() / 10.0
+        return mapOf(
+            "memory_free_mb" to mb(mem.availMem),
+            "memory_total_mb" to mb(mem.totalMem),
+            "storage_free_mb" to mb(stat.availableBytes),
+            "storage_total_mb" to mb(stat.totalBytes),
+            "wifi_rssi" to rssi,
+            "volume" to (audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / maxVol),
+        )
+    }
+
     private fun sendState() {
         if (!::ha.isInitialized) return
         val screen = Bus.screen.value
+        val wake = Bus.wake.value
         lastSentLight = light
+        val extra = mutableMapOf<String, Any?>(
+            "screensaver_on" to screen.screensaverOn,
+            "orientation" to screen.orientation,
+            "maintenance" to prefs.maintenance,
+            "wake_reason" to wake.reason,
+            "wake_time" to wake.at / 1000,
+            "seconds_until_screen_off" to secondsLeft(prefs.screenTimeoutSec),
+            "seconds_until_screensaver" to secondsLeft(prefs.screensaverTimeoutSec),
+            "plugged" to plugged,
+            "battery_temperature" to batteryTemp,
+            "device_admin" to Kiosk.isAdminActive(this),
+            "lock_task" to (getSystemService(ActivityManager::class.java).lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE),
+            "camera_active" to cameraBound,
+            "media_state" to mediaState,
+            "media_url" to mediaUrl,
+            "autostart_ok" to Launcher.autostartOk(this),
+            "autostart" to Launcher.status(this),
+            "device_secure" to Launcher.deviceSecure(this),
+        )
+        extra.putAll(runCatching { systemInfo() }.getOrDefault(emptyMap()))
         ha.send(
             Protocol.state(
                 Protocol.DeviceState(
@@ -178,6 +261,7 @@ class KioskService : LifecycleService(), SensorEventListener {
                     kioskLocked = prefs.kioskLock,
                     deviceOwner = Kiosk.isDeviceOwner(this),
                     settings = KioskSettings.from(prefs),
+                    extra = extra,
                 ),
             ),
         )
@@ -191,14 +275,32 @@ class KioskService : LifecycleService(), SensorEventListener {
             "brightness" -> Bus.ui.emit(UiCommand.Brightness(p.optInt("value", 50)))
             "reload" -> Bus.ui.emit(UiCommand.Reload)
             "load_url" -> p.optString("url").takeIf { it.isNotBlank() }?.let { Bus.ui.emit(UiCommand.LoadUrl(it)) }
+            "load_start_url" -> Bus.ui.emit(UiCommand.LoadStartUrl)
+            "restart_app" -> Bus.ui.emit(UiCommand.RestartApp)
+            "clear_cache" -> Bus.ui.emit(UiCommand.ClearCache)
+            "to_foreground" -> Launcher.bringToFront(this)
+            "to_background" -> Bus.ui.emit(UiCommand.ToBackground)
+            "screensaver_on" -> Bus.ui.emit(UiCommand.ScreensaverOn)
+            "screensaver_off" -> Bus.ui.emit(UiCommand.ScreensaverOff)
+            "trigger_motion" -> onMotion()
+            "overlay_message" -> Bus.ui.emit(UiCommand.Overlay(p.optString("text"), p.optInt("duration", 10)))
+            "screenshot" -> Bus.ui.emit(UiCommand.Screenshot(p.optString("request_id")))
+            "snapshot" -> requestSnapshot(p.optString("request_id"))
+            "reboot" -> reboot()
+            "open_settings" -> Bus.ui.emit(UiCommand.OpenSettings)
             "speak" -> speak(p.optString("text"))
+            "play_media" -> p.optString("url").takeIf { it.isNotBlank() }?.let { playMedia(it) }
+            "media_stop" -> stopMedia()
+            "media_pause" -> player?.takeIf { it.isPlaying }?.let { it.pause(); mediaState = "paused"; sendState() }
+            "media_play" -> player?.takeIf { mediaState == "paused" }?.let { it.start(); mediaState = "playing"; sendState() }
+            "volume" -> setVolume(p.optInt("value", 50))
             "set_config" -> applySettings(p.optJSONObject("settings") ?: return)
             "install_update" -> Log.i(TAG, Updater.installIfNewer(this, prefs, force = true))
             else -> Log.w(TAG, "unknown command ${cmd.name}")
         }
     }
 
-    private suspend fun applySettings(json: org.json.JSONObject) {
+    private suspend fun applySettings(json: JSONObject) {
         val old = KioskSettings.from(prefs)
         val new = old.merge(json)
         prefs.save(new)
@@ -213,13 +315,72 @@ class KioskService : LifecycleService(), SensorEventListener {
         sendState()
     }
 
+    private fun reboot() {
+        if (Kiosk.isDeviceOwner(this)) {
+            runCatching { Kiosk.dpm(this).reboot(Kiosk.admin(this)) }.onFailure { Log.w(TAG, "reboot: ${it.message}") }
+        } else {
+            Log.w(TAG, "reboot needs device owner")
+        }
+    }
+
     private fun speak(text: String) {
         if (text.isBlank()) return
         if (!ttsReady) { Log.w(TAG, "TTS not ready"); return }
         tts?.speak(text, TextToSpeech.QUEUE_ADD, null, "ha-${System.currentTimeMillis()}")
     }
 
-    // ---- camera motion detection ------------------------------------------------
+    // ---- media player -------------------------------------------------------------
+
+    private fun playMedia(url: String) {
+        stopMedia()
+        mediaUrl = url
+        mediaState = "buffering"
+        player = MediaPlayer().apply {
+            setAudioAttributes(
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build(),
+            )
+            setOnPreparedListener { it.start(); mediaState = "playing"; sendState() }
+            setOnCompletionListener { stopMedia() }
+            setOnErrorListener { _, what, extra ->
+                Log.w(TAG, "media error $what/$extra for $url")
+                stopMedia()
+                true
+            }
+            runCatching {
+                setDataSource(prefs.resolve(url))
+                prepareAsync()
+            }.onFailure { Log.w(TAG, "media: ${it.message}"); stopMedia() }
+        }
+        sendState()
+    }
+
+    private fun stopMedia() {
+        player?.let { runCatching { it.stop() }; it.release() }
+        player = null
+        if (mediaState != "idle") {
+            mediaState = "idle"
+            mediaUrl = null
+            if (::ha.isInitialized) sendState()
+        }
+    }
+
+    private fun setVolume(percent: Int) {
+        val audio = getSystemService(AudioManager::class.java)
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, (percent.coerceIn(0, 100) * max / 100.0).roundToInt(), 0)
+        sendState()
+    }
+
+    // ---- camera: motion detection and snapshots ----------------------------------
+
+    private fun requestSnapshot(requestId: String) {
+        if (!cameraBound) {
+            Bus.replies.tryEmit(Reply(requestId, null, "camera staat uit (bewegingsdetectie uit of geen toestemming)"))
+            return
+        }
+        pendingSnapshots.add(requestId)
+    }
 
     private fun startMotion() {
         if (!prefs.motionEnabled || !hasCamera()) return
@@ -237,7 +398,7 @@ class KioskService : LifecycleService(), SensorEventListener {
             val analysis = ImageAnalysis.Builder()
                 .setResolutionSelector(
                     ResolutionSelector.Builder()
-                        .setResolutionStrategy(ResolutionStrategy(Size(320, 240), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+                        .setResolutionStrategy(ResolutionStrategy(Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
                         .build(),
                 )
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -245,11 +406,16 @@ class KioskService : LifecycleService(), SensorEventListener {
             var buffer = ByteArray(0)
             analysis.setAnalyzer(cameraExecutor) { image ->
                 image.use {
+                    pendingSnapshots.poll()?.let { id ->
+                        val jpeg = runCatching { toJpeg(it) }
+                        Bus.replies.tryEmit(Reply(id, jpeg.getOrNull(), jpeg.exceptionOrNull()?.message))
+                    }
                     val now = System.currentTimeMillis()
                     if (now - lastFrameAt < FRAME_INTERVAL_MS) return@use
                     lastFrameAt = now
                     val plane = it.planes[0]
                     val buf = plane.buffer
+                    buf.rewind()
                     if (buffer.size != buf.remaining()) buffer = ByteArray(buf.remaining())
                     buf.get(buffer)
                     if (detector.process(buffer, it.width, it.height, plane.rowStride)) onMotion()
@@ -258,13 +424,15 @@ class KioskService : LifecycleService(), SensorEventListener {
             runCatching {
                 provider.unbindAll()
                 provider.bindToLifecycle(this, selector, analysis)
-            }.onFailure { Log.w(TAG, "camera bind failed: ${it.message}") }
+                cameraBound = true
+            }.onFailure { Log.w(TAG, "camera bind failed: ${it.message}"); cameraBound = false }
         }, ContextCompat.getMainExecutor(this))
     }
 
     private fun stopMotion() {
         cameraProvider?.unbindAll()
         cameraProvider = null
+        cameraBound = false
     }
 
     private fun onMotion() {
@@ -276,16 +444,56 @@ class KioskService : LifecycleService(), SensorEventListener {
         }
     }
 
+    /** YUV_420_888 camera frame to an upright JPEG, base64. */
+    private fun toJpeg(image: ImageProxy): String {
+        val w = image.width
+        val h = image.height
+        val nv21 = ByteArray(w * h * 3 / 2)
+        val y = image.planes[0]
+        val u = image.planes[1]
+        val v = image.planes[2]
+        var pos = 0
+        val yBuf = y.buffer
+        for (row in 0 until h) {
+            yBuf.position(row * y.rowStride)
+            yBuf.get(nv21, pos, w)
+            pos += w
+        }
+        val uBuf = u.buffer
+        val vBuf = v.buffer
+        for (row in 0 until h / 2) {
+            for (col in 0 until w / 2) {
+                nv21[pos++] = vBuf.get(row * v.rowStride + col * v.pixelStride)
+                nv21[pos++] = uBuf.get(row * u.rowStride + col * u.pixelStride)
+            }
+        }
+        yBuf.rewind()
+        val out = ByteArrayOutputStream()
+        YuvImage(nv21, ImageFormat.NV21, w, h, null).compressToJpeg(Rect(0, 0, w, h), 80, out)
+        var bytes = out.toByteArray()
+        val rotation = image.imageInfo.rotationDegrees
+        if (rotation != 0) {
+            val src = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            val rotated = Bitmap.createBitmap(src, 0, 0, src.width, src.height, Matrix().apply { postRotate(rotation.toFloat()) }, true)
+            val o2 = ByteArrayOutputStream()
+            rotated.compress(Bitmap.CompressFormat.JPEG, 80, o2)
+            src.recycle(); rotated.recycle()
+            bytes = o2.toByteArray()
+        }
+        return Base64.encodeToString(bytes, Base64.NO_WRAP)
+    }
+
     companion object {
         const val ACTION_RESTART = "io.hakiosk.app.RESTART"
+        const val ACTION_CAMERA = "io.hakiosk.app.CAMERA"
         private const val TAG = "KioskService"
         private const val NOTIFICATION_ID = 1
         private const val FRAME_INTERVAL_MS = 400L
         private const val MOTION_HOLD_MS = 30_000L
 
-        fun start(ctx: Context, restart: Boolean = false) {
+        fun start(ctx: Context, restart: Boolean = false, camera: Boolean = false) {
             val i = Intent(ctx, KioskService::class.java)
-            if (restart) i.action = ACTION_RESTART
+            if (restart) i.action = ACTION_RESTART else if (camera) i.action = ACTION_CAMERA
             ContextCompat.startForegroundService(ctx, i)
         }
     }

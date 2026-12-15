@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setShowWhenLocked(true)  // never ask the device PIN/fingerprint to reach the kiosk settings
         val prefs = Prefs(this)
         val form = Form(this)
         form.title("HA Kiosk instellingen")
@@ -26,6 +27,8 @@ class SettingsActivity : ComponentActivity() {
         val motion = form.toggle("Scherm aan bij beweging (camera)", prefs.motionEnabled)
         val sensitivity = form.field("Gevoeligheid beweging (1-10)", prefs.motionSensitivity.toString(), InputType.TYPE_CLASS_NUMBER)
         val lock = form.toggle("Kiosk vergrendelen (app niet verlaten)", prefs.kioskLock)
+        val saver = form.field("Screensaver (klok) na … seconden (0 = uit)", prefs.screensaverTimeoutSec.toString(), InputType.TYPE_CLASS_NUMBER)
+        val maintenance = form.toggle("Onderhoudsmodus (ontgrendeld, geen timers)", prefs.maintenance)
         val pin = form.field("Pincode voor dit menu", prefs.pin, InputType.TYPE_CLASS_NUMBER)
 
         form.button("Opslaan") {
@@ -35,6 +38,8 @@ class SettingsActivity : ComponentActivity() {
             prefs.motionEnabled = motion.isChecked
             prefs.motionSensitivity = sensitivity.text.toString().toIntOrNull() ?: 5
             prefs.kioskLock = lock.isChecked
+            prefs.screensaverTimeoutSec = saver.text.toString().toIntOrNull() ?: 0
+            prefs.maintenance = maintenance.isChecked
             if (pin.text.length >= 4) prefs.pin = pin.text.toString()
             if (!lock.isChecked && isInLockTask()) runCatching { stopLockTask() }
             KioskService.start(this, restart = true)
@@ -49,16 +54,13 @@ class SettingsActivity : ComponentActivity() {
             else "Device owner: nee. Voor volledige vergrendeling eenmalig via adb:\nadb shell dpm set-device-owner $packageName/.AdminReceiver",
         )
 
+        form.button("Automatisch opstarten controleren") {
+            startActivity(Intent(this, StartupCheckActivity::class.java))
+        }
         form.button("Zoeken naar update") {
             lifecycleScope.launch {
                 Toast.makeText(this@SettingsActivity, Updater.installIfNewer(this@SettingsActivity, prefs), Toast.LENGTH_LONG).show()
             }
-        }
-        form.button("Als startscherm instellen (start na herstart)") {
-            startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
-        }
-        form.button("Toestemming: openen na herstart") {
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         }
         form.button("Opnieuw koppelen") {
             prefs.token = ""

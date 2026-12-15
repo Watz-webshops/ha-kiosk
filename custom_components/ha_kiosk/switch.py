@@ -1,4 +1,4 @@
-"""Screen on/off."""
+"""Screen, screensaver, and boolean app settings."""
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
@@ -7,7 +7,18 @@ from .entity import KioskEntity, setup_platform_entities
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    setup_platform_entities(hass, entry, async_add_entities, lambda d: [ScreenSwitch(d, "screen"), SettingSwitch(d, "motion_enabled", "mdi:motion-sensor"), SettingSwitch(d, "kiosk_lock", "mdi:lock")])
+    setup_platform_entities(
+        hass,
+        entry,
+        async_add_entities,
+        lambda d: [
+            ScreenSwitch(d, "screen"),
+            ScreensaverSwitch(d, "screensaver"),
+            SettingSwitch(d, "motion_enabled", "mdi:motion-sensor"),
+            SettingSwitch(d, "kiosk_lock", "mdi:lock"),
+            SettingSwitch(d, "maintenance", "mdi:wrench"),
+        ],
+    )
 
 
 class ScreenSwitch(KioskEntity, SwitchEntity):
@@ -17,6 +28,10 @@ class ScreenSwitch(KioskEntity, SwitchEntity):
     def is_on(self):
         return self.st.get("screen_on")
 
+    @property
+    def extra_state_attributes(self):
+        return {"seconds_until_screen_off": self.st.get("seconds_until_screen_off")}
+
     async def async_turn_on(self, **kwargs):
         await self.device.async_send_command("screen_on")
 
@@ -24,8 +39,26 @@ class ScreenSwitch(KioskEntity, SwitchEntity):
         await self.device.async_send_command("screen_off")
 
 
+class ScreensaverSwitch(KioskEntity, SwitchEntity):
+    _attr_icon = "mdi:clock-outline"
+
+    @property
+    def is_on(self):
+        return self.st.get("screensaver_on")
+
+    @property
+    def extra_state_attributes(self):
+        return {"seconds_until_screensaver": self.st.get("seconds_until_screensaver")}
+
+    async def async_turn_on(self, **kwargs):
+        await self.device.async_send_command("screensaver_on")
+
+    async def async_turn_off(self, **kwargs):
+        await self.device.async_send_command("screensaver_off")
+
+
 class SettingSwitch(KioskEntity, SwitchEntity):
-    """A boolean app setting (motion detection, kiosk lock)."""
+    """A boolean app setting (motion detection, kiosk lock, maintenance)."""
 
     _attr_entity_category = EntityCategory.CONFIG
 

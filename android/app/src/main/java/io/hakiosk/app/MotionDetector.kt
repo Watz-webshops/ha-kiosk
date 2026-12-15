@@ -5,22 +5,23 @@ import kotlin.math.abs
 /**
  * Frame-difference motion detection on a grayscale (luma) image.
  * The frame is reduced to a small grid of block averages; motion is reported when enough
- * blocks changed. A global brightness shift (auto exposure, lights switched on) is
+ * blocks changed in two frames in a row. A global brightness shift (auto exposure, lights switched on) is
  * subtracted first, so it does not count as motion.
  */
 class MotionDetector(sensitivity: Int = 5, private val gridW: Int = 32, private val gridH: Int = 24) {
     private var previous: IntArray? = null
+    private var hits = 0
 
     var sensitivity: Int = sensitivity.coerceIn(1, 10)
         set(v) { field = v.coerceIn(1, 10) }
 
     /** Difference per block (0..255) above which a block counts as changed. */
-    internal val blockThreshold: Int get() = 40 - sensitivity * 3
+    internal val blockThreshold: Int get() = (40 - sensitivity * 3).coerceAtLeast(MIN_BLOCK_DIFF)
 
     /** Fraction of blocks that must change. */
     internal val areaThreshold: Double get() = 0.02 * (11 - sensitivity) / 5.0
 
-    fun reset() { previous = null }
+    fun reset() { previous = null; hits = 0 }
 
     /** [luma] holds [height] rows of [rowStride] bytes, of which the first [width] are pixels. */
     fun process(luma: ByteArray, width: Int, height: Int, rowStride: Int = width): Boolean {
@@ -38,7 +39,9 @@ class MotionDetector(sensitivity: Int = 5, private val gridW: Int = 32, private 
         for (i in grid.indices) {
             if (abs(grid[i] - prev[i] - shift) > threshold) changed++
         }
-        return changed.toDouble() / grid.size >= areaThreshold
+        // Two changed frames in a row: a single noisy frame (sensor noise, flicker) is ignored.
+        hits = if (changed.toDouble() / grid.size >= areaThreshold) hits + 1 else 0
+        return hits >= 2
     }
 
     private fun downsample(luma: ByteArray, width: Int, height: Int, rowStride: Int): IntArray {
@@ -66,5 +69,10 @@ class MotionDetector(sensitivity: Int = 5, private val gridW: Int = 32, private 
             }
         }
         return out
+    }
+
+    companion object {
+        /** Block differences below this are always noise (low light). */
+        const val MIN_BLOCK_DIFF = 12
     }
 }

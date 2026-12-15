@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, field
 import hashlib
 import hmac
@@ -57,6 +58,9 @@ class KioskDevice:
     token_hash: str
     state: dict[str, Any] = field(default_factory=dict)
     ws: web.WebSocketResponse | None = None
+    pending: dict[str, asyncio.Future] = field(default_factory=dict)
+    # Kept in HA, not on the tablet: smart plug that powers the charger, and the limits.
+    options: dict[str, Any] = field(default_factory=lambda: {"charger_entity": "", "charge_min": 20, "charge_max": 80})
 
     @property
     def signal(self) -> str:
@@ -73,6 +77,7 @@ class KioskDevice:
             "model": self.model,
             "token_hash": self.token_hash,
             "app_version": self.state.get("app_version"),
+            "options": self.options,
         }
 
     @callback
@@ -92,6 +97,31 @@ class KioskDevice:
         """Settings as last reported by the tablet."""
         value = self.state.get("settings")
         return value if isinstance(value, dict) else {}
+
+    async def async_request(self, command: str, timeout: float = 10) -> str:
+        """Send a command that the tablet answers (snapshot, screenshot); returns its data."""
+        from homeassistant.exceptions import HomeAssistantError  # noqa: PLC0415
+
+        request_id = secrets.token_hex(8)
+        future: asyncio.Future = asyncio.get_running_loop().create_future()
+        self.pending[request_id] = future
+        try:
+            if not await self.async_send_command(command, request_id=request_id):
+                raise HomeAssistantError(f"{self.name} is offline")
+            reply = await asyncio.wait_for(future, timeout)
+        except TimeoutError as err:
+            raise HomeAssistantError(f"{self.name} did not answer {command}") from err
+        finally:
+            self.pending.pop(request_id, None)
+        if reply.get("error") or not reply.get("data"):
+            raise HomeAssistantError(f"{self.name}: {reply.get('error') or 'no data'}")
+        return reply["data"]
+
+    @callback
+    def resolve(self, reply: dict[str, Any]) -> None:
+        future = self.pending.get(str(reply.get("request_id")))
+        if future is not None and not future.done():
+            future.set_result(reply)
 
     async def async_set_config(self, **settings: Any) -> None:
         """Change settings on the tablet; it confirms by sending its new state."""
@@ -122,6 +152,7 @@ class KioskHub:
             )
             if item.get("app_version"):
                 dev.state["app_version"] = item["app_version"]
+            dev.options.update(item.get("options") or {})
             self.devices[dev.device_id] = dev
 
     @callback
@@ -195,10 +226,41 @@ class KioskHub:
             self.hass.async_create_task(dev.ws.close())
         self.async_save()
 
+    # ---- charging between a minimum and a maximum ---------------------------
+
+    @callback
+    def async_set_options(self, dev: KioskDevice, **options: Any) -> None:
+        dev.options.update(options)
+        self.async_save()
+        dev.notify()
+        self.hass.async_create_task(self.async_control_charger(dev))
+
+    async def async_control_charger(self, dev: KioskDevice) -> None:
+        """Switch the charger plug off at the maximum and on at the minimum battery level.
+        Android apps cannot pause charging themselves, so HA does it with a smart plug."""
+        entity_id = dev.options.get("charger_entity")
+        battery = dev.state.get("battery")
+        if not entity_id or battery is None:
+            return
+        state = self.hass.states.get(entity_id)
+        if state is None or state.state not in ("on", "off"):
+            return
+        lo, hi = int(dev.options.get("charge_min", 20)), int(dev.options.get("charge_max", 80))
+        service = None
+        if battery >= hi and state.state == "on":
+            service = "turn_off"
+        elif battery <= lo and state.state == "off":
+            service = "turn_on"
+        if service:
+            _LOGGER.info("Kiosk %s battery %s%%: %s %s", dev.name, battery, service, entity_id)
+            await self.hass.services.async_call(
+                "homeassistant", service, {"entity_id": entity_id}, blocking=False
+            )
+
     # ---- live connection -------------------------------------------------
 
     async def async_handle_ws(self, request: web.Request) -> web.WebSocketResponse:
-        ws = web.WebSocketResponse(heartbeat=30)
+        ws = web.WebSocketResponse(heartbeat=30, max_msg_size=16 * 1024 * 1024)
         await ws.prepare(request)
 
         try:
@@ -228,12 +290,15 @@ class KioskHub:
                     data = json.loads(msg.data)
                 except ValueError:
                     continue
-                if data.get("type") == "state" and isinstance(data.get("data"), dict):
+                if data.get("type") == "response":
+                    dev.resolve(data)
+                elif data.get("type") == "state" and isinstance(data.get("data"), dict):
                     old_version = dev.state.get("app_version")
                     dev.state.update(data["data"])
                     if dev.state.get("app_version") != old_version:
                         self.async_save()
                     dev.notify()
+                    await self.async_control_charger(dev)
         finally:
             if dev.ws is ws:
                 dev.ws = None

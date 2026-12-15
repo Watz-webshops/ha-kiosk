@@ -3,6 +3,7 @@ package io.hakiosk.app
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KioskSettingsTest {
@@ -36,5 +37,32 @@ class KioskSettingsTest {
             null, null, true, null, false, null, "", "1.1.0", 2, false, false, settings = base,
         )))
         assertEquals(120, json.getJSONObject("data").getJSONObject("settings").getInt("screen_timeout"))
+    }
+
+    @Test fun newSettingsMergeAndValidate() {
+        val s = base.merge(JSONObject().put("screensaver_timeout", 60).put("screensaver_brightness", 150)
+            .put("orientation", "landscape").put("maintenance", true))
+        assertEquals(60, s.screensaverTimeoutSec)
+        assertEquals(100, s.screensaverBrightness)
+        assertEquals("landscape", s.orientation)
+        assertEquals(true, s.maintenance)
+        assertEquals("landscape", s.merge(JSONObject().put("orientation", "sideways")).orientation)
+    }
+
+    @Test fun stateCarriesExtrasAndNestedMaps() {
+        val json = JSONObject(Protocol.state(Protocol.DeviceState(
+            null, null, true, null, false, null, "", "1.1.1", 3, false, false,
+            extra = mapOf("wake_reason" to "motion", "seconds_until_screen_off" to null, "autostart" to mapOf("overlay" to true)),
+        ))).getJSONObject("data")
+        assertEquals("motion", json.getString("wake_reason"))
+        assertTrue(json.isNull("seconds_until_screen_off"))
+        assertTrue(json.getJSONObject("autostart").getBoolean("overlay"))
+    }
+
+    @Test fun replyJson() {
+        val r = JSONObject(Protocol.reply(Reply("r1", null, "camera staat uit")))
+        assertEquals("response", r.getString("type"))
+        assertEquals("r1", r.getString("request_id"))
+        assertTrue(r.isNull("data"))
     }
 }

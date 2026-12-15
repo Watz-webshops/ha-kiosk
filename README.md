@@ -26,8 +26,12 @@ Je downloadt de app **vanuit Home Assistant zelf** (ook in de Companion app) en 
 3. Tik in HA op **Koppelcode maken**. Op de tablet zelf: tik **Open in Kiosk-app**. Anders: vul in de app het adres en de 6-cijferige code in (10 min geldig).
 4. De app toont het dashboard en de tablet verschijnt in HA als toestel.
 
-Instellingen beheer je in HA (zie hieronder). Op de tablet zelf: **tik 5× snel in de linkerbovenhoek** (binnen 3 s) → pincode (standaard `1234`).
-Daar kan je ook: dashboard-pad, scherm-uit-na-X-seconden, bewegingsdetectie + gevoeligheid, kiosk-vergrendeling, pincode.
+5. Doorloop de **controlelijst** die de app toont (weergeven boven andere apps, batterij niet beperkt, eventueel startscherm). Daarmee start de app vanzelf na een herstart. Terug op te roepen via instellingen → *Automatisch opstarten controleren*.
+
+Instellingen beheer je in HA: per tablet via de entities, of in het paneel **Kiosk-app** → *Instellingen* bij het toestel.
+Op de tablet zelf: **tik 5× snel in eender welke hoek** (binnen 4 s) → pincode (standaard `1234`). Of druk in HA op de knop *Instellingen openen*.
+
+**Geen pincode-scherm:** zet op de tablet *Schermvergrendeling* op **Geen** of **Vegen**, en zet bij Samsung *Pincode vragen voor losmaken* (Vastzetten van apps) uit. Anders vraagt Android soms toch je code. De sensor `binary_sensor.<tablet>_device_secure` waarschuwt hiervoor.
 
 ## Wat je in Home Assistant krijgt (per tablet)
 
@@ -40,6 +44,12 @@ Daar kan je ook: dashboard-pad, scherm-uit-na-X-seconden, bewegingsdetectie + ge
 | `sensor.<tablet>_light` | Lichtsensor (lux) |
 | `button.<tablet>_reload` | Dashboard herladen |
 | `update.<tablet>_app` | Toont nieuwe app-versie; **Installeren** werkt de tablet bij |
+| `switch.<tablet>_screensaver` | Screensaver (klok) aan/uit |
+| `camera.<tablet>_camera`, `image.<tablet>_screenshot` | Foto van de frontcamera, schermafdruk |
+| `media_player.<tablet>` | Geluid/TTS afspelen, volume |
+| `notify.<tablet>_overlay_message`, `notify.<tablet>_tts` | Melding op het scherm, uitspreken |
+| knoppen | Herladen, startpagina, app herstarten, cache wissen, naar voor/achter, beweging simuleren, instellingen openen, herstarten (alleen device owner) |
+| diagnose | Batterijtemperatuur, huidige pagina, oriëntatie, geheugen, opslag, wifi, device admin, kiosk-modus, aangesloten, autostart OK, wekreden |
 
 **Instellingen van de app (onder *Configuratie* bij het toestel):**
 
@@ -50,6 +60,10 @@ Daar kan je ook: dashboard-pad, scherm-uit-na-X-seconden, bewegingsdetectie + ge
 | `switch.<tablet>_motion_detection` | Scherm aan bij beweging via de camera |
 | `number.<tablet>_motion_sensitivity` | Gevoeligheid 1–10 |
 | `switch.<tablet>_kiosk_lock` | App vergrendelen (niet te verlaten) |
+| `number.<tablet>_screensaver_timer`, `..._screensaver_brightness` | Screensaver na X seconden, helderheid |
+| `select.<tablet>_orientation` | Schermoriëntatie vastzetten |
+| `switch.<tablet>_maintenance` | Onderhoudsmodus (geen vergrendeling, geen timers) |
+| `number.<tablet>_charge_start_at` / `_charge_stop_at`, `text.<tablet>_charger_plug` | Laden begrenzen via een slimme stekker |
 | `text.<tablet>_settings_pin` | Nieuwe pincode (4–8 cijfers) voor het menu op de tablet; wordt nooit teruggetoond |
 
 Wijzigingen gelden meteen en blijven op de tablet bewaard. Enkel het adres van Home Assistant stel je op de tablet zelf in.

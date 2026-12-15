@@ -17,6 +17,39 @@
       },
       "light": {
         "name": "Light"
+      },
+      "battery_temperature": {
+        "name": "Battery temperature"
+      },
+      "url": {
+        "name": "Current page"
+      },
+      "orientation": {
+        "name": "Screen orientation"
+      },
+      "memory_free_mb": {
+        "name": "Free memory"
+      },
+      "memory_total_mb": {
+        "name": "Total memory"
+      },
+      "storage_free_mb": {
+        "name": "Free internal storage"
+      },
+      "storage_total_mb": {
+        "name": "Total internal storage"
+      },
+      "wifi_rssi": {
+        "name": "Wi-Fi signal"
+      },
+      "wake_reason": {
+        "name": "Awake because of",
+        "state": {
+          "touch": "Touch",
+          "motion": "Motion",
+          "ha": "Home Assistant",
+          "start": "App start"
+        }
       }
     },
     "binary_sensor": {
@@ -25,38 +58,102 @@
       },
       "charging": {
         "name": "Charging"
+      },
+      "plugged": {
+        "name": "Plugged in"
+      },
+      "device_admin": {
+        "name": "Device admin"
+      },
+      "lock_task": {
+        "name": "Kiosk mode"
+      },
+      "autostart": {
+        "name": "Autostart"
+      },
+      "device_secure": {
+        "name": "Device lock screen with PIN"
       }
     },
     "switch": {
       "screen": {
         "name": "Screen"
       },
+      "screensaver": {
+        "name": "Screensaver"
+      },
       "motion_enabled": {
         "name": "Motion detection"
       },
       "kiosk_lock": {
         "name": "Kiosk lock"
+      },
+      "maintenance": {
+        "name": "Maintenance mode"
       }
     },
     "number": {
       "brightness": {
-        "name": "Brightness"
+        "name": "Screen brightness"
       },
       "screen_timeout": {
-        "name": "Screen off after"
+        "name": "Screen off timer"
+      },
+      "screensaver_timeout": {
+        "name": "Screensaver timer"
+      },
+      "screensaver_brightness": {
+        "name": "Screensaver brightness"
       },
       "motion_sensitivity": {
         "name": "Motion sensitivity"
+      },
+      "charge_min": {
+        "name": "Charge: start at"
+      },
+      "charge_max": {
+        "name": "Charge: stop at"
       }
     },
     "button": {
       "reload": {
         "name": "Reload"
+      },
+      "load_start_url": {
+        "name": "Load start URL"
+      },
+      "restart_app": {
+        "name": "Restart browser"
+      },
+      "clear_cache": {
+        "name": "Clear browser cache"
+      },
+      "to_foreground": {
+        "name": "Bring to foreground"
+      },
+      "to_background": {
+        "name": "Send to background"
+      },
+      "trigger_motion": {
+        "name": "Trigger motion activity"
+      },
+      "open_settings": {
+        "name": "Open settings on tablet"
+      },
+      "reboot": {
+        "name": "Restart device"
       }
     },
-    "update": {
-      "app_update": {
-        "name": "App"
+    "select": {
+      "orientation_lock": {
+        "name": "Orientation lock",
+        "state": {
+          "auto": "Automatic",
+          "portrait": "Portrait",
+          "landscape": "Landscape",
+          "reverse_portrait": "Portrait (upside down)",
+          "reverse_landscape": "Landscape (reversed)"
+        }
       }
     },
     "text": {
@@ -65,6 +162,27 @@
       },
       "pin": {
         "name": "Settings PIN"
+      },
+      "charger_entity": {
+        "name": "Charger plug"
+      }
+    },
+    "update": {
+      "app_update": {
+        "name": "App"
+      }
+    },
+    "notify": {
+      "overlay_message": {
+        "name": "Overlay message"
+      },
+      "tts": {
+        "name": "Text to speech"
+      }
+    },
+    "image": {
+      "screenshot": {
+        "name": "Screenshot"
       }
     }
   },

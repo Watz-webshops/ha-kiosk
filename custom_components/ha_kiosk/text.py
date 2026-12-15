@@ -8,7 +8,7 @@ from .entity import KioskEntity, setup_platform_entities
 
 async def async_setup_entry(hass, entry, async_add_entities):
     setup_platform_entities(
-        hass, entry, async_add_entities, lambda d: [DashboardText(d, "dashboard_path"), PinText(d, "pin")]
+        hass, entry, async_add_entities, lambda d: [DashboardText(d, "dashboard_path"), PinText(d, "pin"), ChargerText(d, "charger_entity")]
     )
 
 
@@ -42,3 +42,24 @@ class PinText(KioskEntity, TextEntity):
 
     async def async_set_value(self, value: str) -> None:
         await self.device.async_set_config(pin=value)
+
+
+class ChargerText(KioskEntity, TextEntity):
+    """Entity id of the smart plug (switch, light, input_boolean) that powers the charger."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_icon = "mdi:power-socket-eu"
+    _attr_native_min = 0
+    _attr_native_max = 255
+    _attr_pattern = r"^$|^(switch|light|input_boolean)\.[a-z0-9_]+$"
+
+    @property
+    def available(self):
+        return self.device.device_id in self.device.hub.devices
+
+    @property
+    def native_value(self):
+        return self.device.options.get("charger_entity") or ""
+
+    async def async_set_value(self, value: str) -> None:
+        self.device.hub.async_set_options(self.device, charger_entity=value.strip())

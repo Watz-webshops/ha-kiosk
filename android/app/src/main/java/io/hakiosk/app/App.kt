@@ -7,13 +7,14 @@ import android.app.NotificationManager
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Kiosk-verbinding", NotificationManager.IMPORTANCE_MIN)
-        )
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Kiosk-verbinding", NotificationManager.IMPORTANCE_MIN))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_LAUNCH, "Kiosk openen", NotificationManager.IMPORTANCE_HIGH))
         Kiosk.applyDeviceOwnerPolicies(this)
     }
 
     companion object {
         const val CHANNEL = "kiosk"
+        const val CHANNEL_LAUNCH = "kiosk_launch"
     }
 }

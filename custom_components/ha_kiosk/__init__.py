@@ -39,6 +39,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
         websocket_api.async_register_command(hass, ws_info)
         websocket_api.async_register_command(hass, ws_pairing_code)
+        websocket_api.async_register_command(hass, ws_set_config)
+        websocket_api.async_register_command(hass, ws_command)
+        websocket_api.async_register_command(hass, ws_set_options)
         _register_services(hass)
         hass.data[_HTTP_REGISTERED] = True
 
@@ -173,6 +176,16 @@ async def ws_info(
                     "connected": d.connected,
                     "app_version": d.state.get("app_version"),
                     "battery": d.state.get("battery"),
+                    "settings": d.settings,
+                    "options": d.options,
+                    "state": {
+                        k: d.state.get(k)
+                        for k in (
+                            "screen_on", "screensaver_on", "brightness", "wake_reason",
+                            "seconds_until_screen_off", "seconds_until_screensaver",
+                            "autostart_ok", "autostart", "device_owner", "url",
+                        )
+                    },
                 }
                 for d in hub.devices.values()
             ],
@@ -201,3 +214,92 @@ async def ws_pairing_code(
         result["link"] = link
         result["qr_svg"] = await hass.async_add_executor_job(_qr_svg, link)
     connection.send_result(msg["id"], result)
+
+
+# Commands the panel uses to manage one tablet. Only commands from this list are allowed.
+PANEL_COMMANDS = {
+    "screen_on", "screen_off", "screensaver_on", "screensaver_off", "reload", "load_start_url",
+    "restart_app", "clear_cache", "to_foreground", "open_settings", "trigger_motion", "install_update",
+}
+
+
+def _device(hass: HomeAssistant, connection, msg) -> KioskDevice | None:
+    hub: KioskHub | None = hass.data.get(DOMAIN)
+    dev = hub.devices.get(msg["device_id"]) if hub else None
+    if dev is None:
+        connection.send_error(msg["id"], "not_found", "Tablet niet gevonden")
+    elif not dev.connected:
+        connection.send_error(msg["id"], "offline", f"{dev.name} is offline")
+        return None
+    return dev
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ha_kiosk/set_config",
+        vol.Required("device_id"): str,
+        vol.Required("settings"): dict,
+    }
+)
+@websocket_api.async_response
+async def ws_set_config(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    dev = _device(hass, connection, msg)
+    if dev is None:
+        return
+    if "brightness" in msg["settings"]:  # a live value, not a stored setting
+        await dev.async_send_command("brightness", value=int(msg["settings"].pop("brightness")))
+    if msg["settings"]:
+        await dev.async_set_config(**msg["settings"])
+    connection.send_result(msg["id"])
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ha_kiosk/command",
+        vol.Required("device_id"): str,
+        vol.Required("command"): vol.In(sorted(PANEL_COMMANDS)),
+    }
+)
+@websocket_api.async_response
+async def ws_command(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    dev = _device(hass, connection, msg)
+    if dev is None:
+        return
+    await dev.async_send_command(msg["command"])
+    connection.send_result(msg["id"])
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "ha_kiosk/set_options",
+        vol.Required("device_id"): str,
+        vol.Optional("charger_entity"): vol.Any("", cv.entity_domain(["switch", "light", "input_boolean"])),
+        vol.Optional("charge_min"): vol.All(int, vol.Range(min=5, max=95)),
+        vol.Optional("charge_max"): vol.All(int, vol.Range(min=10, max=100)),
+    }
+)
+@websocket_api.async_response
+async def ws_set_options(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """HA-side options of a tablet (charger plug and limits); work while it is offline too."""
+    hub: KioskHub | None = hass.data.get(DOMAIN)
+    dev = hub.devices.get(msg["device_id"]) if hub else None
+    if dev is None:
+        connection.send_error(msg["id"], "not_found", "Tablet niet gevonden")
+        return
+    new = {k: msg[k] for k in ("charger_entity", "charge_min", "charge_max") if k in msg}
+    lo = new.get("charge_min", dev.options.get("charge_min", 20))
+    hi = new.get("charge_max", dev.options.get("charge_max", 80))
+    if lo >= hi:
+        connection.send_error(msg["id"], "invalid", "Minimum moet lager zijn dan maximum")
+        return
+    hub.async_set_options(dev, **new)
+    connection.send_result(msg["id"])

@@ -5,12 +5,17 @@ import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.text.InputType
+import android.util.Base64
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -23,6 +28,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -32,22 +38,36 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.ByteArrayOutputStream
+import java.text.DateFormat
+import java.util.Date
+import kotlin.math.max
+import kotlin.math.min
 
-/** The kiosk screen: the HA dashboard in a full-screen WebView. */
+/** The kiosk screen: the HA dashboard in a full-screen WebView, plus screensaver, screen off,
+ *  maintenance mode and on-screen messages. */
 class MainActivity : ComponentActivity() {
     private lateinit var prefs: Prefs
     private lateinit var root: FrameLayout
     private var webView: WebView? = null
     private lateinit var blackout: View
     private lateinit var errorView: TextView
+    private lateinit var screensaver: LinearLayout
+    private lateinit var clock: TextView
+    private lateinit var date: TextView
+    private lateinit var banner: TextView
+    private lateinit var maintenanceBadge: TextView
 
     private var screenOn = true
-    private var lastInteraction = System.currentTimeMillis()
+    private var screensaverOn = false
     private var retryJob: Job? = null
+    private var bannerJob: Job? = null
     private val cornerTaps = ArrayDeque<Long>()
+    private var cornerCorner = 0
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         KioskService.start(this, restart = true)
@@ -65,32 +85,46 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
+        val dp = resources.displayMetrics.density
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         errorView = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 20f
-            gravity = Gravity.CENTER
-            visibility = View.GONE
+            setTextColor(Color.WHITE); textSize = 20f; gravity = Gravity.CENTER; visibility = View.GONE
         }
-        blackout = View(this).apply {
+        clock = TextView(this).apply { setTextColor(Color.WHITE); textSize = 96f; gravity = Gravity.CENTER }
+        date = TextView(this).apply { setTextColor(Color.parseColor("#9AA0A6")); textSize = 28f; gravity = Gravity.CENTER }
+        screensaver = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
             setBackgroundColor(Color.BLACK)
             visibility = View.GONE
-            isClickable = true
+            addView(clock); addView(date)
         }
-        // Invisible 80x80 dp hotspot top-left: tap 5x within 3 s for the settings.
-        val hotspot = View(this).apply {
-            val size = (80 * resources.displayMetrics.density).toInt()
-            layoutParams = FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.START)
-            setOnClickListener { onCornerTap() }
+        banner = TextView(this).apply {
+            setTextColor(Color.WHITE); textSize = 24f; gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#E6202124"))
+            val pad = (20 * dp).toInt(); setPadding(pad, pad, pad, pad)
+            visibility = View.GONE
         }
+        maintenanceBadge = TextView(this).apply {
+            text = "Onderhoudsmodus"; setTextColor(Color.BLACK); textSize = 14f
+            setBackgroundColor(Color.parseColor("#FFC107"))
+            val pad = (6 * dp).toInt(); setPadding(pad * 2, pad, pad * 2, pad)
+            visibility = View.GONE
+        }
+        blackout = View(this).apply { setBackgroundColor(Color.BLACK); visibility = View.GONE; isClickable = true }
+
         root.addView(errorView, FrameLayout.LayoutParams(-1, -1))
-        createWebView()
-        root.addView(hotspot)
+        createWebView()  // index 1
+        root.addView(banner, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        root.addView(maintenanceBadge, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        root.addView(screensaver, FrameLayout.LayoutParams(-1, -1))
         root.addView(blackout, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
         hideSystemBars()
-        applyBrightness(prefs.brightness)
+        applyOrientation()
+        applyBrightness()
+        applyMaintenance()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -100,24 +134,19 @@ class MainActivity : ComponentActivity() {
 
         askPermissions()
         KioskService.start(this)
+        Bus.noteActivity("start")
 
         lifecycleScope.launch { Bus.ui.collect(::onUiCommand) }
-        lifecycleScope.launch {
-            while (true) {
-                delay(5_000)
-                val timeout = prefs.screenTimeoutSec
-                if (timeout > 0 && screenOn && System.currentTimeMillis() - lastInteraction > timeout * 1000L) {
-                    setScreen(false)
-                }
-            }
-        }
+        lifecycleScope.launch { while (true) { delay(1_000); tick() } }
+
+        if (!prefs.startupCheckDone) startActivity(Intent(this, StartupCheckActivity::class.java))
     }
 
     override fun onResume() {
         super.onResume()
         if (!::prefs.isInitialized || !prefs.paired) return
         hideSystemBars()
-        KioskService.start(this)
+        KioskService.start(this, camera = true)
         applyKioskLock()
         publishState()
     }
@@ -127,11 +156,21 @@ class MainActivity : ComponentActivity() {
         if (hasFocus) hideSystemBars()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        publishState()
+    }
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        lastInteraction = System.currentTimeMillis()
+        Bus.noteActivity("touch")
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) onCornerTap(ev.x, ev.y)
         if (!screenOn) {
             if (ev.action == MotionEvent.ACTION_DOWN) setScreen(true)
             return true  // swallow the touch that woke the screen
+        }
+        if (screensaverOn) {
+            if (ev.action == MotionEvent.ACTION_DOWN) setScreensaver(false)
+            return true
         }
         return super.dispatchTouchEvent(ev)
     }
@@ -139,8 +178,27 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(EXTRA_RELOAD, false)) {
-            applyBrightness(prefs.brightness)
+            applyBrightness()
+            applyOrientation()
+            applyMaintenance()
             webView?.loadUrl(prefs.dashboardUrl())
+        }
+    }
+
+    /** Every second: screensaver and screen-off timers, and the screensaver clock. */
+    private fun tick() {
+        if (screensaverOn) {
+            val now = Date()
+            clock.text = DateFormat.getTimeInstance(DateFormat.SHORT).format(now)
+            date.text = DateFormat.getDateInstance(DateFormat.FULL).format(now)
+        }
+        if (prefs.maintenance || !screenOn) return
+        val idle = System.currentTimeMillis() - Bus.lastInteraction
+        val off = prefs.screenTimeoutSec
+        val saver = prefs.screensaverTimeoutSec
+        when {
+            off > 0 && idle > off * 1000L -> setScreen(false)
+            !screensaverOn && saver > 0 && idle > saver * 1000L -> setScreensaver(true)
         }
     }
 
@@ -197,30 +255,43 @@ class MainActivity : ComponentActivity() {
 
     private fun onUiCommand(cmd: UiCommand) {
         when (cmd) {
-            UiCommand.ScreenOn -> { lastInteraction = System.currentTimeMillis(); setScreen(true) }
+            UiCommand.ScreenOn -> { Bus.noteActivity("ha"); setScreen(true) }
             UiCommand.ScreenOff -> setScreen(false)
-            UiCommand.Wake -> { lastInteraction = System.currentTimeMillis(); if (!screenOn) setScreen(true) }
-            is UiCommand.Brightness -> { prefs.brightness = cmd.percent; applyBrightness(cmd.percent); publishState() }
+            UiCommand.Wake -> {
+                Bus.noteActivity("motion")
+                if (!screenOn) setScreen(true) else if (screensaverOn) setScreensaver(false)
+            }
+            is UiCommand.Brightness -> { prefs.brightness = cmd.percent; applyBrightness(); publishState() }
             UiCommand.Reload -> webView?.reload()
-            is UiCommand.LoadUrl -> webView?.loadUrl(resolveUrl(cmd.url))
+            is UiCommand.LoadUrl -> webView?.loadUrl(prefs.resolve(cmd.url))
+            UiCommand.LoadStartUrl -> webView?.loadUrl(prefs.dashboardUrl())
+            UiCommand.RestartApp -> createWebView()
+            UiCommand.ClearCache -> { webView?.clearCache(true); webView?.reload() }
+            UiCommand.ToBackground -> if (!isInLockTask()) moveTaskToBack(true)
+            UiCommand.ScreensaverOn -> { if (!screenOn) setScreen(true); setScreensaver(true) }
+            UiCommand.ScreensaverOff -> { Bus.noteActivity("ha"); setScreensaver(false) }
+            is UiCommand.Overlay -> showBanner(cmd.text, cmd.seconds)
+            is UiCommand.Screenshot -> screenshot(cmd.requestId)
+            UiCommand.OpenSettings -> openSettings()
             is UiCommand.SettingsChanged -> {
                 if (cmd.dashboardChanged) webView?.loadUrl(prefs.dashboardUrl())
-                if (!prefs.kioskLock && isInLockTask()) runCatching { stopLockTask() } else applyKioskLock()
-                lastInteraction = System.currentTimeMillis()
+                applyOrientation()
+                applyMaintenance()
+                if (screensaverOn) applyBrightness()
+                Bus.noteActivity("ha")
                 askPermissions()  // camera, if motion detection was just switched on
             }
             is UiCommand.ConfirmInstall -> {
+                // Android shows the install dialog only outside screen pinning. Note: with a device
+                // PIN and "ask PIN before unpinning" on, Samsung locks here; see the start-up checklist.
                 if (isInLockTask()) runCatching { stopLockTask() }
                 startActivity(cmd.intent)
             }
         }
     }
 
-    private fun resolveUrl(url: String): String =
-        if (url.startsWith("http://") || url.startsWith("https://")) url
-        else prefs.haUrl + (if (url.startsWith("/")) url else "/$url")
-
-    /** "Off" = black overlay at minimum brightness; as device admin the screen really locks. */
+    /** "Off" = black overlay at minimum brightness (the device never locks itself); as device
+ *  admin the screen really switches off. */
     private fun setScreen(on: Boolean) {
         screenOn = on
         if (on) {
@@ -230,28 +301,113 @@ class MainActivity : ComponentActivity() {
                 PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "hakiosk:wake",
             ).acquire(3_000)
             blackout.visibility = View.GONE
+            screensaverOn = false
+            screensaver.visibility = View.GONE
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            applyBrightness(prefs.brightness)
+            applyBrightness()
         } else {
             blackout.visibility = View.VISIBLE
             setWindowBrightness(0.0f)
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            if (Kiosk.isAdminActive(this)) runCatching { Kiosk.dpm(this).lockNow() }
+            if (Kiosk.isAdminActive(this)) {
+                // Device admin: really switch the screen off (the kiosk shows over the lock screen again).
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                runCatching { Kiosk.dpm(this).lockNow() }
+            }
+            // Otherwise keep the window awake: black at minimum brightness. If Android switched
+            // the screen off itself, it would lock with the PIN/fingerprint of the device.
         }
         publishState()
     }
 
-    private fun applyBrightness(percent: Int) {
+    private fun setScreensaver(on: Boolean) {
+        if (screensaverOn == on) return
+        screensaverOn = on
+        screensaver.visibility = if (on) View.VISIBLE else View.GONE
+        if (on) tick()
+        applyBrightness()
+        publishState()
+    }
+
+    private fun applyBrightness() {
         if (!screenOn) return
-        setWindowBrightness(if (percent < 0) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else percent / 100f)
+        val percent = if (screensaverOn) prefs.screensaverBrightness else prefs.brightness
+        setWindowBrightness(if (percent < 0) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else max(percent, 1) / 100f)
     }
 
     private fun setWindowBrightness(value: Float) {
         window.attributes = window.attributes.apply { screenBrightness = value }
     }
 
+    private fun applyOrientation() {
+        requestedOrientation = when (prefs.orientation) {
+            "portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            "landscape" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            "reverse_portrait" -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+            "reverse_landscape" -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+            else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
+    /** Maintenance: kiosk unlocked and no timeouts, shown with a badge. */
+    private fun applyMaintenance() {
+        maintenanceBadge.visibility = if (prefs.maintenance) View.VISIBLE else View.GONE
+        if (prefs.maintenance) {
+            if (isInLockTask()) runCatching { stopLockTask() }
+            if (!screenOn) setScreen(true)
+            setScreensaver(false)
+        } else {
+            applyKioskLock()
+        }
+    }
+
+    private fun showBanner(text: String, seconds: Int) {
+        Bus.noteActivity("ha")
+        if (!screenOn) setScreen(true)
+        setScreensaver(false)
+        banner.text = text
+        banner.visibility = View.VISIBLE
+        bannerJob?.cancel()
+        bannerJob = lifecycleScope.launch {
+            delay(seconds.coerceIn(1, 3600) * 1000L)
+            banner.visibility = View.GONE
+        }
+    }
+
+    /** Screenshot of what the kiosk shows, as base64 JPEG (max 1280 px). */
+    private fun screenshot(requestId: String) {
+        val w = root.width
+        val h = root.height
+        if (w == 0 || h == 0) {
+            Bus.replies.tryEmit(Reply(requestId, null, "scherm niet zichtbaar"))
+            return
+        }
+        val scale = min(1f, 1280f / max(w, h))
+        val bmp = Bitmap.createBitmap((w * scale).toInt(), (h * scale).toInt(), Bitmap.Config.ARGB_8888)
+        val result = runCatching {
+            Canvas(bmp).apply { scale(scale, scale) }.let { root.draw(it) }
+        }
+        lifecycleScope.launch(Dispatchers.Default) {
+            val reply = result.fold(
+                onSuccess = {
+                    val out = ByteArrayOutputStream()
+                    bmp.compress(Bitmap.CompressFormat.JPEG, 75, out)
+                    Reply(requestId, Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP), null)
+                },
+                onFailure = { Reply(requestId, null, it.message ?: "screenshot mislukt") },
+            )
+            bmp.recycle()
+            Bus.replies.emit(reply)
+        }
+    }
+
+    private fun currentRotation(): Int {
+        val rotation = if (Build.VERSION.SDK_INT >= 30) display?.rotation ?: 0
+        else @Suppress("DEPRECATION") windowManager.defaultDisplay.rotation
+        return rotation * 90
+    }
+
     private fun publishState() {
-        Bus.screen.value = ScreenState(screenOn, prefs.brightness, webView?.url ?: "")
+        Bus.screen.value = ScreenState(screenOn, prefs.brightness, webView?.url ?: "", screensaverOn, currentRotation())
     }
 
     // ---- kiosk lock, settings access, permissions ---------------------------------
@@ -260,20 +416,42 @@ class MainActivity : ComponentActivity() {
         getSystemService(ActivityManager::class.java).lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
 
     private fun applyKioskLock() {
-        if (prefs.kioskLock && !isInLockTask()) {
+        if (prefs.kioskLock && !prefs.maintenance && !isInLockTask()) {
             // As device owner this locks silently; otherwise Android asks to pin the screen.
             runCatching { startLockTask() }
+        } else if ((!prefs.kioskLock || prefs.maintenance) && isInLockTask()) {
+            runCatching { stopLockTask() }
         }
     }
 
-    private fun onCornerTap() {
+    /** 5 taps within 4 s in the same corner (any of the four, 120 dp square) open the PIN
+     *  prompt. Checked before the page sees the touch, so the dashboard cannot swallow it. */
+    private fun onCornerTap(x: Float, y: Float) {
+        val zone = 120 * resources.displayMetrics.density
+        val w = root.width.toFloat().takeIf { it > 0 } ?: return
+        val h = root.height.toFloat().takeIf { it > 0 } ?: return
+        val corner = when {
+            x < zone && y < zone -> 1
+            x > w - zone && y < zone -> 2
+            x < zone && y > h - zone -> 3
+            x > w - zone && y > h - zone -> 4
+            else -> 0
+        }
+        if (corner == 0) { cornerTaps.clear(); return }
         val now = System.currentTimeMillis()
+        if (corner != cornerCorner) { cornerTaps.clear(); cornerCorner = corner }
         cornerTaps.addLast(now)
-        while (cornerTaps.isNotEmpty() && now - cornerTaps.first() > 3_000) cornerTaps.removeFirst()
+        while (cornerTaps.isNotEmpty() && now - cornerTaps.first() > 4_000) cornerTaps.removeFirst()
         if (cornerTaps.size >= 5) {
             cornerTaps.clear()
             askPin()
         }
+    }
+
+    private fun openSettings() {
+        if (!screenOn) setScreen(true)
+        setScreensaver(false)
+        startActivity(Intent(this, SettingsActivity::class.java))
     }
 
     private fun askPin() {
@@ -285,7 +463,7 @@ class MainActivity : ComponentActivity() {
             .setTitle("Instellingen")
             .setView(input)
             .setPositiveButton("OK") { _, _ ->
-                if (input.text.toString() == prefs.pin) startActivity(Intent(this, SettingsActivity::class.java))
+                if (input.text.toString() == prefs.pin) openSettings()
             }
             .setNegativeButton("Annuleren", null)
             .show()

@@ -10,6 +10,10 @@ data class KioskSettings(
     val motionEnabled: Boolean,
     val motionSensitivity: Int,
     val kioskLock: Boolean,
+    val screensaverTimeoutSec: Int = 0,
+    val screensaverBrightness: Int = 10,
+    val orientation: String = "auto",
+    val maintenance: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("dashboard_path", dashboardPath)
@@ -17,18 +21,37 @@ data class KioskSettings(
         .put("motion_enabled", motionEnabled)
         .put("motion_sensitivity", motionSensitivity)
         .put("kiosk_lock", kioskLock)
+        .put("screensaver_timeout", screensaverTimeoutSec)
+        .put("screensaver_brightness", screensaverBrightness)
+        .put("orientation", orientation)
+        .put("maintenance", maintenance)
 
     /** Apply the keys present in [json]; unknown or invalid values are ignored. */
-    fun merge(json: JSONObject): KioskSettings = copy(
-        dashboardPath = json.optString("dashboard_path", "").trim().ifBlank { dashboardPath },
-        screenTimeoutSec = if (json.has("screen_timeout")) json.optInt("screen_timeout", screenTimeoutSec).coerceIn(0, 86_400) else screenTimeoutSec,
-        motionEnabled = if (json.has("motion_enabled")) json.optBoolean("motion_enabled", motionEnabled) else motionEnabled,
-        motionSensitivity = if (json.has("motion_sensitivity")) json.optInt("motion_sensitivity", motionSensitivity).coerceIn(1, 10) else motionSensitivity,
-        kioskLock = if (json.has("kiosk_lock")) json.optBoolean("kiosk_lock", kioskLock) else kioskLock,
-    )
+    fun merge(json: JSONObject): KioskSettings {
+        fun int(key: String, current: Int, lo: Int, hi: Int) =
+            if (json.has(key)) json.optInt(key, current).coerceIn(lo, hi) else current
+        fun bool(key: String, current: Boolean) =
+            if (json.has(key)) json.optBoolean(key, current) else current
+        return copy(
+            dashboardPath = json.optString("dashboard_path", "").trim().ifBlank { dashboardPath },
+            screenTimeoutSec = int("screen_timeout", screenTimeoutSec, 0, 86_400),
+            motionEnabled = bool("motion_enabled", motionEnabled),
+            motionSensitivity = int("motion_sensitivity", motionSensitivity, 1, 10),
+            kioskLock = bool("kiosk_lock", kioskLock),
+            screensaverTimeoutSec = int("screensaver_timeout", screensaverTimeoutSec, 0, 86_400),
+            screensaverBrightness = int("screensaver_brightness", screensaverBrightness, 0, 100),
+            orientation = json.optString("orientation", "").takeIf { it in ORIENTATIONS } ?: orientation,
+            maintenance = bool("maintenance", maintenance),
+        )
+    }
 
     companion object {
-        fun from(p: Prefs) = KioskSettings(p.dashboardPath, p.screenTimeoutSec, p.motionEnabled, p.motionSensitivity, p.kioskLock)
+        val ORIENTATIONS = listOf("auto", "portrait", "landscape", "reverse_portrait", "reverse_landscape")
+
+        fun from(p: Prefs) = KioskSettings(
+            p.dashboardPath, p.screenTimeoutSec, p.motionEnabled, p.motionSensitivity, p.kioskLock,
+            p.screensaverTimeoutSec, p.screensaverBrightness, p.orientation, p.maintenance,
+        )
 
         /** A new PIN from HA: 4-8 digits, else null. */
         fun validPin(json: JSONObject): String? =
@@ -42,4 +65,8 @@ fun Prefs.save(s: KioskSettings) {
     motionEnabled = s.motionEnabled
     motionSensitivity = s.motionSensitivity
     kioskLock = s.kioskLock
+    screensaverTimeoutSec = s.screensaverTimeoutSec
+    screensaverBrightness = s.screensaverBrightness
+    orientation = s.orientation
+    maintenance = s.maintenance
 }

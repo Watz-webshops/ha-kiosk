@@ -47,6 +47,7 @@ class SetupActivity : ComponentActivity() {
                 if (result == null) {
                     KioskService.start(this@SetupActivity, restart = true)
                     startActivity(Intent(this@SetupActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK))
+                    if (!Launcher.autostartOk(this@SetupActivity)) startActivity(Intent(this@SetupActivity, StartupCheckActivity::class.java))
                     finish()
                 } else {
                     status.setTextColor(Color.parseColor("#FF6B6B"))

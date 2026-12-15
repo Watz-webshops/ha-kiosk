@@ -17,6 +17,39 @@
       },
       "light": {
         "name": "Licht"
+      },
+      "battery_temperature": {
+        "name": "Batterijtemperatuur"
+      },
+      "url": {
+        "name": "Huidige pagina"
+      },
+      "orientation": {
+        "name": "Schermoriëntatie"
+      },
+      "memory_free_mb": {
+        "name": "Vrij geheugen"
+      },
+      "memory_total_mb": {
+        "name": "Totaal geheugen"
+      },
+      "storage_free_mb": {
+        "name": "Vrije ruimte interne opslag"
+      },
+      "storage_total_mb": {
+        "name": "Totale ruimte interne opslag"
+      },
+      "wifi_rssi": {
+        "name": "Wifi-signaal"
+      },
+      "wake_reason": {
+        "name": "Wakker door",
+        "state": {
+          "touch": "Aanraking",
+          "motion": "Beweging",
+          "ha": "Home Assistant",
+          "start": "App gestart"
+        }
       }
     },
     "binary_sensor": {
@@ -25,38 +58,102 @@
       },
       "charging": {
         "name": "Laden"
+      },
+      "plugged": {
+        "name": "Op voeding aangesloten"
+      },
+      "device_admin": {
+        "name": "Apparaatbeheerder"
+      },
+      "lock_task": {
+        "name": "Kioskmodus"
+      },
+      "autostart": {
+        "name": "Automatisch opstarten"
+      },
+      "device_secure": {
+        "name": "Toestel-vergrendeling met code"
       }
     },
     "switch": {
       "screen": {
         "name": "Scherm"
       },
+      "screensaver": {
+        "name": "Screensaver"
+      },
       "motion_enabled": {
         "name": "Bewegingsdetectie"
       },
       "kiosk_lock": {
-        "name": "Kiosk-vergrendeling"
+        "name": "Kioskvergrendeling"
+      },
+      "maintenance": {
+        "name": "Onderhoudsmodus"
       }
     },
     "number": {
       "brightness": {
-        "name": "Helderheid"
+        "name": "Schermhelderheid"
       },
       "screen_timeout": {
-        "name": "Scherm uit na"
+        "name": "Scherm-uit-timer"
+      },
+      "screensaver_timeout": {
+        "name": "Screensavertimer"
+      },
+      "screensaver_brightness": {
+        "name": "Helderheid screensaver"
       },
       "motion_sensitivity": {
         "name": "Gevoeligheid beweging"
+      },
+      "charge_min": {
+        "name": "Laden: starten bij"
+      },
+      "charge_max": {
+        "name": "Laden: stoppen bij"
       }
     },
     "button": {
       "reload": {
         "name": "Herladen"
+      },
+      "load_start_url": {
+        "name": "Start-URL laden"
+      },
+      "restart_app": {
+        "name": "Browser herstarten"
+      },
+      "clear_cache": {
+        "name": "Browsercache wissen"
+      },
+      "to_foreground": {
+        "name": "Naar de voorgrond halen"
+      },
+      "to_background": {
+        "name": "Naar achtergrond sturen"
+      },
+      "trigger_motion": {
+        "name": "Bewegingsactiviteit triggeren"
+      },
+      "open_settings": {
+        "name": "Instellingen openen op tablet"
+      },
+      "reboot": {
+        "name": "Apparaat herstarten"
       }
     },
-    "update": {
-      "app_update": {
-        "name": "App"
+    "select": {
+      "orientation_lock": {
+        "name": "Oriëntatie vergrendelen",
+        "state": {
+          "auto": "Automatisch",
+          "portrait": "Staand",
+          "landscape": "Liggend",
+          "reverse_portrait": "Staand (omgekeerd)",
+          "reverse_landscape": "Liggend (omgekeerd)"
+        }
       }
     },
     "text": {
@@ -65,6 +162,27 @@
       },
       "pin": {
         "name": "Pincode instellingen"
+      },
+      "charger_entity": {
+        "name": "Laadstekker"
+      }
+    },
+    "update": {
+      "app_update": {
+        "name": "App"
+      }
+    },
+    "notify": {
+      "overlay_message": {
+        "name": "Bericht op scherm"
+      },
+      "tts": {
+        "name": "Uitspreken"
+      }
+    },
+    "image": {
+      "screenshot": {
+        "name": "Screenshot"
       }
     }
   },

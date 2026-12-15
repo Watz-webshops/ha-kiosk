@@ -59,6 +59,35 @@ class Prefs(context: Context) {
         get() = p.getInt("brightness", -1)
         set(v) = p.edit().putInt("brightness", v.coerceIn(-1, 100)).apply()
 
+    /** Seconds without touch or motion before the screensaver (clock) starts. 0 = off. */
+    var screensaverTimeoutSec: Int
+        get() = p.getInt("screensaver_timeout", 0)
+        set(v) = p.edit().putInt("screensaver_timeout", v.coerceAtLeast(0)).apply()
+
+    /** Brightness 0..100 while the screensaver shows. */
+    var screensaverBrightness: Int
+        get() = p.getInt("screensaver_brightness", 10)
+        set(v) = p.edit().putInt("screensaver_brightness", v.coerceIn(0, 100)).apply()
+
+    /** auto, portrait, landscape, reverse_portrait, reverse_landscape */
+    var orientation: String
+        get() = p.getString("orientation", "auto") ?: "auto"
+        set(v) = p.edit().putString("orientation", v).apply()
+
+    /** Maintenance mode: kiosk unlocked, no screen timeouts. */
+    var maintenance: Boolean
+        get() = p.getBoolean("maintenance", false)
+        set(v) = p.edit().putBoolean("maintenance", v).apply()
+
+    var startupCheckDone: Boolean
+        get() = p.getBoolean("startup_check_done", false)
+        set(v) = p.edit().putBoolean("startup_check_done", v).apply()
+
+    /** Path (or full URL) from HA to an absolute URL on this HA instance. */
+    fun resolve(url: String): String =
+        if (url.startsWith("http://") || url.startsWith("https://")) url
+        else haUrl + (if (url.startsWith("/")) url else "/$url")
+
     fun dashboardUrl(): String {
         val path = dashboardPath
         if (path.startsWith("http://") || path.startsWith("https://")) return path

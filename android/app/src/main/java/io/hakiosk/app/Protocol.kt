@@ -20,6 +20,8 @@ object Protocol {
         val kioskLocked: Boolean,
         val deviceOwner: Boolean,
         val settings: KioskSettings? = null,
+        /** Further flat values (screensaver, orientation, memory, media, …); null becomes JSON null. */
+        val extra: Map<String, Any?> = emptyMap(),
     )
 
     fun state(s: DeviceState): String {
@@ -36,8 +38,22 @@ object Protocol {
             .put("kiosk_locked", s.kioskLocked)
             .put("device_owner", s.deviceOwner)
         s.settings?.let { d.put("settings", it.toJson()) }
+        for ((k, v) in s.extra) {
+            d.put(k, when (v) {
+                null -> JSONObject.NULL
+                is Map<*, *> -> JSONObject(v)
+                else -> v
+            })
+        }
         return JSONObject().put("type", "state").put("data", d).toString()
     }
+
+    fun reply(r: Reply): String = JSONObject()
+        .put("type", "response")
+        .put("request_id", r.requestId)
+        .put("data", r.data ?: JSONObject.NULL)
+        .put("error", r.error ?: JSONObject.NULL)
+        .toString()
 
     sealed class Incoming {
         data object AuthOk : Incoming()
