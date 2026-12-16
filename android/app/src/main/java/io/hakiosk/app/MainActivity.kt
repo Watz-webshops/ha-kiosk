@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var date: TextView
     private lateinit var banner: TextView
     private lateinit var maintenanceBadge: TextView
+    private var confirmShownAt = 0L
 
     private var screenOn = true
     private var screensaverOn = false
@@ -144,8 +145,12 @@ class MainActivity : ComponentActivity() {
         // first, else Android blocks the dialog; onResume pins again afterwards.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                // Kept until Android reports the result: shown again each time the kiosk comes
+                // back to the front (e.g. the dialog was closed with Home or the screen went off).
                 Bus.pendingInstall.filterNotNull().collect { confirm ->
-                    Bus.pendingInstall.value = null
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (now - confirmShownAt < 60_000) return@collect
+                    confirmShownAt = now
                     setScreen(true)
                     if (isInLockTask()) runCatching { stopLockTask() }
                     runCatching { startActivity(confirm) }.onFailure { Bus.updateStatus.value = "failed: ${it.message}" }

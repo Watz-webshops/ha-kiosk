@@ -51,6 +51,27 @@ object Launcher {
         notifyToOpen(ctx, intent)
     }
 
+    /** "Tap to confirm the update": opens Android's install confirmation directly. */
+    fun notifyUpdateConfirm(ctx: Context, confirm: Intent) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+        val pi = PendingIntent.getActivity(ctx, 3, confirm, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = Notification.Builder(ctx, App.CHANNEL_LAUNCH)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle("HA Kiosk-update")
+            .setContentText("Tik om de nieuwe versie te installeren")
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        ctx.getSystemService(NotificationManager::class.java).notify(UPDATE_NOTIFICATION, n)
+    }
+
+    fun cancelUpdateConfirm(ctx: Context) =
+        ctx.getSystemService(NotificationManager::class.java).cancel(UPDATE_NOTIFICATION)
+
+    private const val UPDATE_NOTIFICATION = 3
+
     /** Fallback: a full-screen notification (opens the app on Android 13 and older when the
      *  screen is off; otherwise a heads-up "tap to open"). */
     private fun notifyToOpen(ctx: Context, intent: Intent) {

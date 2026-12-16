@@ -172,6 +172,7 @@ class KioskService : LifecycleService(), SensorEventListener {
             } else if (now - busySince > 600_000) {
                 Log.w(TAG, "update stuck on ${Bus.updateStatus.value}; giving up")
                 Bus.pendingInstall.value = null
+                Launcher.cancelUpdateConfirm(this)
                 Bus.updateStatus.value = "failed: geen reactie van Android na 10 minuten (bevestiging niet gegeven?)"
                 busySince = null
             }

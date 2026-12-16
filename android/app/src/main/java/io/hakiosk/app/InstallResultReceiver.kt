@@ -11,6 +11,10 @@ class InstallResultReceiver : BroadcastReceiver() {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
         Log.i("Updater", "install status $status $message")
+        if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Bus.pendingInstall.value = null
+            Launcher.cancelUpdateConfirm(context)
+        }
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION")
@@ -23,6 +27,9 @@ class InstallResultReceiver : BroadcastReceiver() {
                 Bus.noteActivity("ha")
                 Bus.ui.tryEmit(UiCommand.ScreenOn)
                 Launcher.bringToFront(context)
+                // Also a notification, so it can be confirmed when the kiosk is not in front.
+                Launcher.notifyUpdateConfirm(context, confirm)
+                return
             }
             PackageInstaller.STATUS_SUCCESS -> Bus.updateStatus.value = "installed"
             PackageInstaller.STATUS_FAILURE_ABORTED -> Bus.updateStatus.value = "cancelled"
