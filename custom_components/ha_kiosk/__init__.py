@@ -17,7 +17,7 @@ from homeassistant.helpers import config_validation as cv, device_registry as dr
 
 from .const import DOMAIN, PANEL_URL_PATH, PLATFORMS, STATIC_URL
 from .hub import KioskDevice, KioskHub, read_apk_info
-from .views import ApkDownloadView, ApkVersionView, DeviceWebSocketView, PairView
+from .views import ApkDownloadView, ApkVersionView, AuthTokenView, DeviceWebSocketView, PairView
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
 _HTTP_REGISTERED = f"{DOMAIN}_http_registered"
@@ -34,6 +34,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.http.register_view(ApkVersionView())
         hass.http.register_view(PairView())
         hass.http.register_view(DeviceWebSocketView())
+        hass.http.register_view(AuthTokenView())
         await hass.http.async_register_static_paths(
             [StaticPathConfig(STATIC_URL, str(FRONTEND_DIR), cache_headers=False)]
         )

@@ -239,6 +239,9 @@ class MainActivity : ComponentActivity() {
         }
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)
+        // Automatic sign-in: HA hands out the tokens, so no login screen (also after updates).
+        appliedAutoLogin = prefs.autoLogin
+        if (prefs.autoLogin) wv.addJavascriptInterface(ExternalAuth(wv, prefs, lifecycleScope), ExternalAuth.JS_NAME)
         wv.addOnLayoutChangeListener { v, l, _, r, _, _, ol, _, or_ -> if (r - l != or_ - ol) applyLayoutWidth(v as WebView) }
         wv.webViewClient = object : WebViewClient() {
             override fun onPageCommitVisible(view: WebView, url: String) = applyLayoutWidth(view)
@@ -300,7 +303,13 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Reload when the layout width changed (0 brings back HA's own viewport). */
+    private var appliedAutoLogin = false
+
     private fun reloadIfLayoutChanged() {
+        if (prefs.autoLogin != appliedAutoLogin) {
+            createWebView()
+            return
+        }
         if (prefs.layoutWidth != appliedLayoutWidth || prefs.zoom != appliedZoom) {
             appliedLayoutWidth = prefs.layoutWidth
             appliedZoom = prefs.zoom

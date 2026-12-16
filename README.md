@@ -91,6 +91,13 @@ data:
 - **`homeassistant.local` op de tablet** (fout `ERR_NAME_NOT_RESOLVED`): Android vindt `.local`-namen vaak niet. Vanaf 1.3.1 zoekt de app Home Assistant dan zelf in het netwerk (zeroconf, `_home-assistant._tcp`) en schakelt ze over op het IP-adres. Ook als het IP-adres van HA later verandert, vindt ze het terug.
 - **Adres voor tablets** (bovenaan het paneel): gebruikt in de QR-codes, de koppeling en de Companion-melding. Open je HA via `homeassistant.local`, dan staat daar automatisch het netwerkadres van HA, want Android vindt `.local`-adressen vaak niet. Klik op een QR-code om ze te vergroten.
 
+## Automatisch aanmelden
+
+Vanaf app 1.6.0 meldt HA het dashboard op de tablet zelf aan, zoals de Companion-app dat doet. Er verschijnt nooit een aanmeldscherm, ook niet na een update of herstart.
+- De tablets zijn aangemeld als de gebruiker **HA Kiosk**, die de integratie zelf aanmaakt: een gewone gebruiker, geen beheerder. Zie je een dashboard niet, geef die gebruiker dan meer rechten of toegang in *Instellingen → Personen → Gebruikers*.
+- Per tablet uit te zetten met `switch.<tablet>_auto_login` (of in het paneel). Dan meld je je weer zelf aan in de webweergave.
+- Verwijder je een tablet in het paneel, dan vervalt ook haar toegang.
+
 ## Heropenen na sluiten
 
 `number.<tablet>_reopen_after` (seconden, ook in het paneel): staat HA Kiosk zo lang niet vooraan, omdat iemand ze sloot of een andere app opende, dan opent ze zichzelf opnieuw. 0 = uit. Werkt los van de kioskvergrendeling.

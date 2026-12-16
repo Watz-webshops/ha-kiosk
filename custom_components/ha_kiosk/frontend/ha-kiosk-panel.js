@@ -229,6 +229,7 @@ class HaKioskPanel extends HTMLElement {
             <p class="sub">Wakker door: ${this._esc(st.wake_reason || "–")} ·
               Automatisch opstarten: ${st.autostart_ok ? "✅ in orde" : "❌ niet in orde"}
               (boven andere apps ${yes(autostart.overlay)}, batterij ${yes(autostart.battery_optimization_ignored)}, startscherm ${yes(autostart.home_app)})</p>
+            ${sw("auto_login", "Automatisch aanmelden", "Het dashboard wordt door HA aangemeld als gebruiker 'HA Kiosk': nooit een aanmeldscherm, ook niet na een update. Nodig: app 1.6.0", true)}
             ${sw("auto_update", "Automatisch bijwerken", "HA leidend: een nieuwere app in HA wordt vanzelf op deze tablet gezet", true)}
             <p class="sub">Stil bijwerken: ${st.silent_update ? "✅ ja, zonder vraag op de tablet" : "❌ nee, de tablet vraagt één bevestiging" + (st.silent_update_reason ? " (" + this._esc(st.silent_update_reason) + ")" : "")}</p>
             ${st.update_status ? `<p class="sub">App-update: ${this._esc(st.update_status)}</p>` : ""}

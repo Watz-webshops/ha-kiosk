@@ -99,6 +99,9 @@
       },
       "auto_update": {
         "name": "Automatisch bijwerken"
+      },
+      "auto_login": {
+        "name": "Automatisch aanmelden"
       }
     },
     "number": {

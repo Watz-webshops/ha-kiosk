@@ -170,10 +170,13 @@ class KioskHub:
         self._store: Store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
         self.devices: dict[str, KioskDevice] = {}
         self._pairing: dict[str, dict[str, float]] = {}
+        # HA user the tablets' dashboards are signed in as (created on first use).
+        self.user_id: str | None = None
 
     async def async_load(self) -> None:
         self.apk_info = await self.hass.async_add_executor_job(read_apk_info)
         data = await self._store.async_load() or {}
+        self.user_id = data.get("user_id")
         for item in data.get("devices", []):
             dev = KioskDevice(
                 hub=self,
@@ -191,7 +194,7 @@ class KioskHub:
     @callback
     def async_save(self) -> None:
         self._store.async_delay_save(
-            lambda: {"devices": [d.as_store() for d in self.devices.values()]}, 5
+            lambda: {"user_id": self.user_id, "devices": [d.as_store() for d in self.devices.values()]}, 5
         )
 
     # ---- pairing ---------------------------------------------------------
@@ -287,9 +290,58 @@ class KioskHub:
         dev = self.devices.pop(device_id, None)
         if dev is None:
             return
+        self.hass.async_create_task(self.async_revoke_login(dev))
         if dev.connected:
             self.hass.async_create_task(dev.ws.close())
         self.async_save()
+
+    # ---- signing the dashboard in (no login screen on the tablets) -----------
+
+    def _login_client_name(self, dev: KioskDevice) -> str:
+        return f"HA Kiosk tablet {dev.device_id}"
+
+    async def async_kiosk_user(self):
+        """The HA user "HA Kiosk" that tablets are signed in as; created when missing. It is a
+        normal (non-admin) user; give it admin rights in Settings → People → Users if needed."""
+        from homeassistant.auth.const import GROUP_ID_USER  # noqa: PLC0415
+
+        user = await self.hass.auth.async_get_user(self.user_id) if self.user_id else None
+        if user is None:
+            user = await self.hass.auth.async_create_user("HA Kiosk", group_ids=[GROUP_ID_USER])
+            self.user_id = user.id
+            self.async_save()
+            _LOGGER.info("Created HA user 'HA Kiosk' for signing in the tablets")
+        return user
+
+    async def async_access_token(self, dev: KioskDevice, remote_ip: str | None) -> tuple[str, int]:
+        """A fresh access token for the tablet's dashboard (30 minutes; the app asks again)."""
+        from datetime import timedelta  # noqa: PLC0415
+
+        from homeassistant.auth.models import TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN  # noqa: PLC0415
+
+        user = await self.async_kiosk_user()
+        if not user.is_active:
+            raise PermissionError("De gebruiker HA Kiosk is uitgeschakeld")
+        name = self._login_client_name(dev)
+        token = next((t for t in user.refresh_tokens.values() if t.client_name == name), None)
+        if token is None:
+            token = await self.hass.auth.async_create_refresh_token(
+                user,
+                client_name=name,
+                token_type=TOKEN_TYPE_LONG_LIVED_ACCESS_TOKEN,
+                access_token_expiration=timedelta(minutes=30),
+            )
+        access = self.hass.auth.async_create_access_token(token, remote_ip)
+        return access, int(token.access_token_expiration.total_seconds())
+
+    async def async_revoke_login(self, dev: KioskDevice) -> None:
+        user = await self.hass.auth.async_get_user(self.user_id) if self.user_id else None
+        if user is None:
+            return
+        name = self._login_client_name(dev)
+        for token in list(user.refresh_tokens.values()):
+            if token.client_name == name:
+                self.hass.auth.async_remove_refresh_token(token)
 
     # ---- charging between a minimum and a maximum ---------------------------
 

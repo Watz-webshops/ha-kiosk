@@ -18,6 +18,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             SettingSwitch(d, "kiosk_lock", "mdi:lock"),
             SettingSwitch(d, "maintenance", "mdi:wrench"),
             AutoUpdateSwitch(d, "auto_update", "mdi:update"),
+            AutoLoginSwitch(d, "auto_login", "mdi:account-key"),
         ],
     )
 
@@ -85,3 +86,11 @@ class AutoUpdateSwitch(SettingSwitch):
     @property
     def is_on(self):
         return self.cfg.get("auto_update", True)
+
+
+class AutoLoginSwitch(SettingSwitch):
+    """The dashboard is signed in by HA as user "HA Kiosk": never a login screen (default on)."""
+
+    @property
+    def is_on(self):
+        return self.cfg.get("auto_login", True)

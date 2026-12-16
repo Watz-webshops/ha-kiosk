@@ -99,6 +99,9 @@
       },
       "auto_update": {
         "name": "Automatic update"
+      },
+      "auto_login": {
+        "name": "Automatic sign-in"
       }
     },
     "number": {

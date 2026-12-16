@@ -102,3 +102,31 @@ class DeviceWebSocketView(HomeAssistantView):
         if hub is None:
             return web.Response(status=404)
         return await hub.async_handle_ws(request)
+
+
+class AuthTokenView(HomeAssistantView):
+    """Access token for the tablet's dashboard, so it never shows a login screen. The tablet
+    proves itself with its device token (Authorization: Bearer <token>, body {device_id})."""
+
+    url = "/api/ha_kiosk/auth_token"
+    name = "api:ha_kiosk:auth_token"
+    requires_auth = False
+
+    async def post(self, request: web.Request) -> web.Response:
+        hub = _hub(request)
+        if hub is None:
+            return web.Response(status=404)
+        try:
+            body = await request.json()
+        except ValueError:
+            return self.json_message("Invalid JSON", 400)
+        header = request.headers.get("Authorization", "")
+        token = header[7:] if header.startswith("Bearer ") else ""
+        dev = hub.authenticate(str(body.get("device_id", "")), token) if token else None
+        if dev is None:
+            return self.json_message("Unknown tablet", 401)
+        try:
+            access, expires_in = await hub.async_access_token(dev, request.remote)
+        except PermissionError as err:
+            return self.json_message(str(err), 403)
+        return self.json({"access_token": access, "expires_in": expires_in})

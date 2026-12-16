@@ -103,6 +103,11 @@ class Prefs(context: Context) {
         get() = p.getBoolean("auto_update", true)
         set(v) = p.edit().putBoolean("auto_update", v).apply()
 
+    /** Sign the dashboard in through HA (user "HA Kiosk") instead of a login screen. */
+    var autoLogin: Boolean
+        get() = p.getBoolean("auto_login", true)
+        set(v) = p.edit().putBoolean("auto_login", v).apply()
+
     /** Bring the kiosk back this many seconds after it was closed or left; 0 = off. */
     var reopenAfterSec: Int
         get() = p.getInt("reopen_after", 0)

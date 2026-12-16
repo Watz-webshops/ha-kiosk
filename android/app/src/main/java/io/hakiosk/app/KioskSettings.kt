@@ -18,6 +18,7 @@ data class KioskSettings(
     val zoom: Int = 100,
     val autoUpdate: Boolean = true,
     val reopenAfterSec: Int = 0,
+    val autoLogin: Boolean = true,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("dashboard_path", dashboardPath)
@@ -33,6 +34,7 @@ data class KioskSettings(
         .put("zoom", zoom)
         .put("auto_update", autoUpdate)
         .put("reopen_after", reopenAfterSec)
+        .put("auto_login", autoLogin)
 
     /** Apply the keys present in [json]; unknown or invalid values are ignored. */
     fun merge(json: JSONObject): KioskSettings {
@@ -53,6 +55,7 @@ data class KioskSettings(
             zoom = int("zoom", zoom, 50, 150),
             autoUpdate = bool("auto_update", autoUpdate),
             reopenAfterSec = int("reopen_after", reopenAfterSec, 0, 3600),
+            autoLogin = bool("auto_login", autoLogin),
             layoutWidth = if (json.has("layout_width")) clampLayoutWidth(json.optInt("layout_width", layoutWidth)) else layoutWidth,
         )
     }
@@ -66,7 +69,7 @@ data class KioskSettings(
         fun from(p: Prefs) = KioskSettings(
             p.dashboardPath, p.screenTimeoutSec, p.motionEnabled, p.motionSensitivity, p.kioskLock,
             p.screensaverTimeoutSec, p.screensaverBrightness, p.orientation, p.maintenance,
-            p.layoutWidth, p.zoom, p.autoUpdate, p.reopenAfterSec,
+            p.layoutWidth, p.zoom, p.autoUpdate, p.reopenAfterSec, p.autoLogin,
         )
 
         /** A new PIN from HA: 4-8 digits, else null. */
@@ -89,4 +92,5 @@ fun Prefs.save(s: KioskSettings) {
     zoom = s.zoom
     autoUpdate = s.autoUpdate
     reopenAfterSec = s.reopenAfterSec
+    autoLogin = s.autoLogin
 }
