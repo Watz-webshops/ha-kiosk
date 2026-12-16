@@ -128,7 +128,7 @@ Heeft het toestel zelf een laadbegrenzing (bv. Samsung *Batterij beschermen*, Le
 3. Commit en push naar `main`. GitHub maakt dan zelf de release `vX.Y.Z` aan (workflow `.github/workflows/release.yml`), met de APK erbij.
 4. Elke HA-installatie met HA Kiosk ziet de update vanzelf: HACS controleert regelmatig, en de update verschijnt onder **Instellingen → Updates**. Niet willen wachten? HACS → HA Kiosk → ⋮ → *Update informatie*. Installeren en HA herstarten.
 5. **HA is leidend:** na de herstart zet HA de nieuwe app vanzelf op elke tablet die verbonden is en achterloopt. Een tablet die later verbindt, krijgt ze dan. Uit te zetten per tablet met `switch.<tablet>_auto_update`.
-   - **Stil, zonder vraag op de tablet:** als device owner, of op Android 12+ zodra de app zichzelf één keer heeft bijgewerkt. De eerste keer vraagt Android dus nog één bevestiging. `binary_sensor.<tablet>_silent_update` toont per tablet of het stil gaat en waarom niet.
+   - **Stil, zonder vraag op de tablet:** als device owner, of op Android 12+ vanaf app 1.6.1 (die heeft de toestemming *UPDATE_PACKAGES_WITHOUT_USER_ACTION*). De update náár 1.6.1 vraagt dus nog één bevestiging. Op Android 11 of ouder vraagt Android altijd. `binary_sensor.<tablet>_silent_update` toont per tablet of het stil gaat en waarom niet.
    - In *Instellingen → Updates* staat **HA Kiosk** (de integratie, via HACS) apart van **<tablet> · HA Kiosk app** (de app op die tablet). Die laatste verdwijnt vanzelf zodra de tablet bijgewerkt is.
 
 Tip: wil je de integratie zonder klik bijwerken, maak dan zelf een automatisering in HA. Trigger: `update.ha_kiosk_update` wordt *aan*. Acties: `update.install` en daarna `homeassistant.restart`. HACS doet dit zelf niet.

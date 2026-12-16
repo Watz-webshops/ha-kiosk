@@ -28,12 +28,20 @@ object Updater {
         else @Suppress("DEPRECATION") ctx.packageManager.getInstallerPackageName(ctx.packageName)
     }.getOrNull()
 
+    /** Android 14+: an app store that claimed the updates of this app (then Android always asks). */
+    private fun updateOwner(ctx: Context): String? = if (Build.VERSION.SDK_INT >= 34) runCatching {
+        ctx.packageManager.getInstallSourceInfo(ctx.packageName).updateOwnerPackageName
+    }.getOrNull() else null
+
     /** Null when updates install without asking, else why Android will ask once on the tablet. */
     fun silentUpdateBlocker(ctx: Context): String? = when {
         Kiosk.isDeviceOwner(ctx) -> null
         Build.VERSION.SDK_INT < 31 -> "Android ${Build.VERSION.RELEASE} vraagt altijd een bevestiging (stil kan vanaf Android 12 of als device owner)"
         !ctx.packageManager.canRequestPackageInstalls() -> "'Onbekende apps installeren' staat uit voor HA Kiosk"
-        installer(ctx) != ctx.packageName -> "nog één bevestiging nodig: de huidige versie is geïnstalleerd via ${installer(ctx) ?: "een andere app"}; daarna gaat het stil"
+        ctx.checkSelfPermission("android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION") != android.content.pm.PackageManager.PERMISSION_GRANTED ->
+            "deze app-versie mist de toestemming om stil bij te werken; de volgende update vraagt nog één bevestiging"
+        updateOwner(ctx).let { it != null && it != ctx.packageName } ->
+            "updates van deze app zijn voorbehouden aan ${updateOwner(ctx)}"
         else -> null
     }
 
