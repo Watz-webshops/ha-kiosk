@@ -17,7 +17,6 @@ BUTTONS = [
     ("to_background", "to_background", "mdi:application-export", None, CONFIG),
     ("trigger_motion", "trigger_motion", "mdi:motion-sensor", None, CONFIG),
     ("open_settings", "open_settings", "mdi:cog", None, CONFIG),
-    ("scan_charge_settings", "scan_charge_settings", "mdi:battery-sync", None, EntityCategory.DIAGNOSTIC),
     ("reboot", "reboot", None, ButtonDeviceClass.RESTART, CONFIG),
 ]
 

@@ -93,15 +93,9 @@ data:
 
 ## Laadbegrenzing
 
-Twee manieren om de batterij te sparen bij een tablet die altijd aan de lader hangt:
+Een tablet die altijd aan de lader hangt, spaar je met een **slimme stekker**. Dat werkt op elk toestel: HA zet de stekker uit bij `number.<tablet>_charge_stop_at` en weer aan bij `..._charge_start_at`. Kies de stekker in het paneel of in `text.<tablet>_charger`.
 
-1. **Ingebouwde laadbegrenzing van het toestel** (bv. Samsung *Batterij beschermen*, stopt rond 80-85 %). De app zet die aan of uit via `switch.<tablet>_device_charge_limit` en houdt ze vast. Android geeft apps die toestemming niet zomaar. Eenmalig via een computer (USB-foutopsporing aan):
-   ```bash
-   adb shell pm grant io.hakiosk.app android.permission.WRITE_SECURE_SETTINGS
-   ```
-   De naam van die instelling verschilt per merk. De app zoekt ze zelf; `sensor.<tablet>_charge_limit_status` toont wat ze vond (attribuut `found_settings`). Klopt de automatische keuze niet, kies dan de juiste in `select.<tablet>_charge_limit_setting` (of in het paneel). Tip: zet de functie eens met de hand aan in Android en druk op *Laadinstellingen zoeken*: de instelling die verandert, is de juiste.
-   Het grenspercentage zelf (bv. 80 of 85 %) bepaalt het toestel, niet de app. Wat het toestel ingesteld heeft, zie je in het paneel en in de attributen `description` en `observed_stop_percent` (het percentage waarop de tablet echt stopte met laden terwijl ze aan de lader hing).
-2. **Slimme stekker**: werkt op elk toestel. HA zet de stekker uit bij `number.<tablet>_charge_stop_at` en weer aan bij `..._charge_start_at`.
+Heeft het toestel zelf een laadbegrenzing (bv. Samsung *Batterij beschermen*, Lenovo *Laadbeveiliging*), zet die dan gewoon aan in de Android-instellingen. De app regelt die niet, want daarvoor zou de tablet eenmalig aan een computer moeten.
 
 ## Vergrendeling (zoals Fully's kiosk-modus)
 

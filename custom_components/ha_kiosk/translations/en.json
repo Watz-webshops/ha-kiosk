@@ -50,15 +50,6 @@
           "ha": "Home Assistant",
           "start": "App start"
         }
-      },
-      "charge_limit_status": {
-        "name": "Charge limit status",
-        "state": {
-          "ok": "OK",
-          "no_permission": "Permission needed (adb)",
-          "no_setting": "No setting found",
-          "write_failed": "Write failed"
-        }
       }
     },
     "binary_sensor": {
@@ -102,9 +93,6 @@
       },
       "maintenance": {
         "name": "Maintenance mode"
-      },
-      "device_charge_limit": {
-        "name": "Device charge limit"
       },
       "auto_update": {
         "name": "Automatic update"
@@ -166,9 +154,6 @@
       },
       "reboot": {
         "name": "Restart device"
-      },
-      "scan_charge_settings": {
-        "name": "Scan charge settings"
       }
     },
     "select": {
@@ -181,12 +166,6 @@
           "reverse_portrait": "Portrait (upside down)",
           "reverse_landscape": "Landscape (reversed)"
         }
-      },
-      "charge_limit_key": {
-        "name": "Charge limit setting",
-        "state": {
-          "auto": "Automatic"
-        }
       }
     },
     "text": {
@@ -198,12 +177,6 @@
       },
       "charger_entity": {
         "name": "Charger plug"
-      },
-      "charge_limit_on": {
-        "name": "Charge limit on value"
-      },
-      "charge_limit_off": {
-        "name": "Charge limit off value"
       }
     },
     "update": {

@@ -58,8 +58,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         config={},
     )
 
+    _remove_retired_entities(hass, hub)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+# Entities of the device charge-limit feature (1.2.0-1.4.0), removed because it needs a PC (adb).
+_RETIRED_KEYS = ("device_charge_limit", "charge_limit_status", "charge_limit_key", "charge_limit_on",
+                 "charge_limit_off", "scan_charge_settings")
+
+
+def _remove_retired_entities(hass: HomeAssistant, hub: KioskHub) -> None:
+    from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
+
+    reg = er.async_get(hass)
+    for dev_id in hub.devices:
+        for key in _RETIRED_KEYS:
+            for domain in ("switch", "sensor", "select", "text", "button"):
+                if entity_id := reg.async_get_entity_id(domain, DOMAIN, f"{dev_id}_{key}"):
+                    reg.async_remove(entity_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -202,7 +219,7 @@ async def ws_info(
                         for k in (
                             "screen_on", "screensaver_on", "brightness", "wake_reason",
                             "seconds_until_screen_off", "seconds_until_screensaver",
-                            "autostart_ok", "autostart", "device_owner", "url", "charge_limit",
+                            "autostart_ok", "autostart", "device_owner", "url",
                             "update_status", "install_allowed", "silent_update", "silent_update_reason",
                             "version_code",
                         )
@@ -339,7 +356,6 @@ async def ws_invite(
 PANEL_COMMANDS = {
     "screen_on", "screen_off", "screensaver_on", "screensaver_off", "reload", "load_start_url",
     "restart_app", "clear_cache", "to_foreground", "open_settings", "trigger_motion", "install_update",
-    "scan_charge_settings",
 }
 
 

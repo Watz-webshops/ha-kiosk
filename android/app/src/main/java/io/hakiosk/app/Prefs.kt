@@ -105,34 +105,6 @@ class Prefs(context: Context) {
         get() = p.getInt("layout_width", 0)
         set(v) = p.edit().putInt("layout_width", KioskSettings.clampLayoutWidth(v)).apply()
 
-    /** Device charge limit wanted by HA: "" = leave alone, "on" or "off". */
-    var chargeLimit: String
-        get() = p.getString("charge_limit", "") ?: ""
-        set(v) = p.edit().putString("charge_limit", v).apply()
-
-    /** System setting for the charge limit, "table:key"; "" = detect. */
-    var chargeLimitKey: String
-        get() = p.getString("charge_limit_key", "") ?: ""
-        set(v) = p.edit().putString("charge_limit_key", v).apply()
-
-    /** Values written for on and off; "" = the default for the setting. */
-    var chargeLimitOn: String
-        get() = p.getString("charge_limit_on", "") ?: ""
-        set(v) = p.edit().putString("charge_limit_on", v).apply()
-
-    var chargeLimitOff: String
-        get() = p.getString("charge_limit_off", "") ?: ""
-        set(v) = p.edit().putString("charge_limit_off", v).apply()
-
-    /** Battery % at which the device was seen to stop charging while plugged in (-1 = never). */
-    var chargeObservedStop: Int
-        get() = p.getInt("charge_observed_stop", -1)
-        set(v) = p.edit().putInt("charge_observed_stop", v).apply()
-
-    var chargeObservedAt: Long
-        get() = p.getLong("charge_observed_at", 0)
-        set(v) = p.edit().putLong("charge_observed_at", v).apply()
-
     var startupCheckDone: Boolean
         get() = p.getBoolean("startup_check_done", false)
         set(v) = p.edit().putBoolean("startup_check_done", v).apply()
