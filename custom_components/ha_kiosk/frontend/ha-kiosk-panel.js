@@ -76,8 +76,7 @@ class HaKioskPanel extends HTMLElement {
     } catch (e) {
       this._companions = [];
     }
-    const active = this.shadowRoot.activeElement;
-    if (active && ["INPUT", "SELECT"].includes(active.tagName)) return;
+    if (this._editing()) return;
     this._render();
   }
 
@@ -252,11 +251,21 @@ class HaKioskPanel extends HTMLElement {
     try {
       this._pair = await this._hass.callWS({ type: "ha_kiosk/pairing_code", ha_url: this._deviceUrl });
       clearInterval(this._timer);
-      this._timer = setInterval(() => this._render(), 1000);
+      // Countdown of the code; never while typing in a field (a re-render would wipe the input).
+      this._timer = setInterval(() => {
+        if (!this._pair || this._pair.expires * 1000 < Date.now()) clearInterval(this._timer);
+        if (!this._editing()) this._render();
+      }, 1000);
     } catch (e) {
       this._error = e.message || String(e);
     }
     this._render();
+  }
+
+  /** A field has focus: re-rendering now would lose what is being typed. */
+  _editing() {
+    const a = this.shadowRoot.activeElement;
+    return !!a && ["INPUT", "SELECT", "TEXTAREA"].includes(a.tagName) && a.type !== "range" && a.type !== "checkbox";
   }
 
   _esc(s) {
