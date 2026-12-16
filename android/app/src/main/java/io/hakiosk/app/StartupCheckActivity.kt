@@ -36,29 +36,29 @@ class StartupCheckActivity : ComponentActivity() {
         row(
             Launcher.overlayAllowed(this), "Weergeven boven andere apps",
             "Nodig om na een herstart vanzelf te openen.", "Toestaan",
-        ) { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
+        ) { Foreground.pauseReopen(); startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
 
         row(
             Launcher.batteryUnrestricted(this), "Batterij: niet beperkt",
             "Anders legt Android (vooral Samsung) de app in de slaapstand.", "Niet beperken",
-        ) { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
+        ) { Foreground.pauseReopen(); startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
 
         row(
             Updater.installAllowed(this), "Onbekende apps installeren",
             "Nodig om updates vanuit Home Assistant te installeren.", "Toestaan",
-        ) { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }
+        ) { Foreground.pauseReopen(); startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }
 
         row(
             Launcher.isDefaultHome(this), "Startscherm (optioneel)",
             "Aanbevolen voor een wandtablet: de thuisknop brengt je dan terug naar de kiosk.", "Kiezen",
-        ) { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+        ) { Foreground.pauseReopen(); startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
 
         row(
             !Launcher.deviceSecure(this), "Geen pincode-schermvergrendeling",
             "Een kiosk hoort geen pincode, patroon of vingerafdruk te vragen. Kies bij Schermvergrendeling: Geen of Vegen. " +
                 "Staat er toch een code op: zet bij 'App vastzetten' de optie 'Pincode vragen voor losmaken' uit.",
             "Schermvergrendeling openen",
-        ) { startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) }
+        ) { Foreground.pauseReopen(); startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) }
 
         row(
             Kiosk.isDeviceOwner(this), "Device owner (optioneel)",

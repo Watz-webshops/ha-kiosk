@@ -40,6 +40,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             StateSensor(d, "wifi_rssi", device_class=SensorDeviceClass.SIGNAL_STRENGTH,
                         unit=SIGNAL_STRENGTH_DECIBELS_MILLIWATT, category=DIAG),
             WakeReasonSensor(d, "wake_reason"),
+            LastReopenSensor(d, "last_reopen"),
         ],
     )
 
@@ -87,3 +88,15 @@ class WakeReasonSensor(KioskEntity, SensorEntity):
             "seconds_until_screen_off": self.st.get("seconds_until_screen_off"),
         }
 
+
+class LastReopenSensor(KioskEntity, SensorEntity):
+    """When the app last reopened itself after it was closed ("reopen after closing")."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_icon = "mdi:restore"
+    _attr_entity_category = DIAG
+
+    @property
+    def native_value(self):
+        ts = self.st.get("last_reopen")
+        return datetime.fromtimestamp(ts, tz=timezone.utc) if ts else None

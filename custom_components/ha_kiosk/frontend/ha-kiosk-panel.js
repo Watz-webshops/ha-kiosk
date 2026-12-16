@@ -210,6 +210,7 @@ class HaKioskPanel extends HTMLElement {
             ${sw("motion_enabled", "Bewegingsdetectie (camera)", "Scherm aan bij beweging")}
             ${num("motion_sensitivity", "Gevoeligheid", 1, 10, "(1-10)")}
             ${sw("kiosk_lock", "Kioskvergrendeling", "App kan niet verlaten worden")}
+            ${num("reopen_after", "Heropenen na sluiten", 0, 3600, "s", "Staat de app zoveel seconden niet vooraan (gesloten, andere app geopend), dan opent ze zichzelf opnieuw. 0 = uit. Niet in onderhoudsmodus.")}
             ${sw("maintenance", "Onderhoudsmodus", "Tijdelijk ontgrendeld, geen timers")}
             <label class="field"><span>Nieuwe pincode</span>
               <input type="password" inputmode="numeric" data-dev="${id}" data-key="pin" placeholder="4-8 cijfers" autocomplete="new-password">

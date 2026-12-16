@@ -18,6 +18,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             SettingNumber(d, "screensaver_brightness", "mdi:brightness-4", 0, 100, 1, NumberMode.SLIDER, PERCENTAGE),
             SettingNumber(d, "zoom", "mdi:magnify", 50, 150, 5, NumberMode.SLIDER, PERCENTAGE),
             SettingNumber(d, "layout_width", "mdi:magnify-minus-outline", 0, 3840, 10, NumberMode.BOX, "px"),
+            SettingNumber(d, "reopen_after", "mdi:restore", 0, 3600, 5, NumberMode.BOX, UnitOfTime.SECONDS),
             SettingNumber(d, "motion_sensitivity", "mdi:tune", 1, 10, 1, NumberMode.SLIDER, None),
             ChargeLimit(d, "charge_min", "mdi:battery-20"),
             ChargeLimit(d, "charge_max", "mdi:battery-80"),

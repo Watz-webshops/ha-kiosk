@@ -112,6 +112,7 @@ class KioskService : LifecycleService(), SensorEventListener {
         lifecycleScope.launch { while (true) { delay(30_000); sendState() } }
         lifecycleScope.launch { Bus.replies.collect { ha.send(Protocol.reply(it)) } }
         // Hourly update check (installs only when the integration offers a newer version).
+        lifecycleScope.launch { reopenWatchdog() }
         lifecycleScope.launch { while (true) { delay(3_600_000); if (prefs.autoUpdate) runCatching { Updater.installIfNewer(this@KioskService, prefs) } } }
 
         startMotion()
@@ -131,6 +132,30 @@ class KioskService : LifecycleService(), SensorEventListener {
         }
         return START_STICKY
     }
+
+    /** "Reopen after closing": bring the kiosk back once it has been in the background for the
+     *  configured time. Not in maintenance mode, while the screen is off, while an app update
+     *  runs, or right after the app itself opened an Android settings screen. */
+    private suspend fun reopenWatchdog() {
+        var awaySince: Long? = null
+        while (true) {
+            delay(1_000)
+            val status = Bus.updateStatus.value
+            val watching = prefs.paired && !prefs.maintenance && !Foreground.visible && !Foreground.reopenPaused &&
+                getSystemService(android.os.PowerManager::class.java).isInteractive &&
+                Bus.pendingInstall.value == null && status !in listOf("downloading", "installing", "waiting_for_user")
+            val (since, reopen) = Foreground.tick(android.os.SystemClock.elapsedRealtime(), awaySince, prefs.reopenAfterSec, watching)
+            awaySince = since
+            if (reopen) {
+                Log.i("KioskService", "reopening the kiosk after ${prefs.reopenAfterSec} s in the background")
+                lastReopen = System.currentTimeMillis()
+                Launcher.bringToFront(this)
+                sendState()
+            }
+        }
+    }
+
+    private var lastReopen = 0L
 
     override fun onDestroy() {
         ha.stop()
@@ -232,6 +257,7 @@ class KioskService : LifecycleService(), SensorEventListener {
             "screensaver_on" to screen.screensaverOn,
             "orientation" to screen.orientation,
             "maintenance" to prefs.maintenance,
+            "last_reopen" to (if (lastReopen > 0) lastReopen / 1000 else null),
             "wake_reason" to wake.reason,
             "wake_time" to wake.at / 1000,
             "seconds_until_screen_off" to secondsLeft(prefs.screenTimeoutSec),

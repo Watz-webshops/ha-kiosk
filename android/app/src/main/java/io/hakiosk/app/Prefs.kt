@@ -95,6 +95,11 @@ class Prefs(context: Context) {
         get() = p.getBoolean("auto_update", true)
         set(v) = p.edit().putBoolean("auto_update", v).apply()
 
+    /** Bring the kiosk back this many seconds after it was closed or left; 0 = off. */
+    var reopenAfterSec: Int
+        get() = p.getInt("reopen_after", 0)
+        set(v) = p.edit().putInt("reopen_after", v.coerceIn(0, 3600)).apply()
+
     /** Dashboard zoom in %, 50-150; 100 = normal. */
     var zoom: Int
         get() = p.getInt("zoom", 100)

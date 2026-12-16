@@ -1,7 +1,7 @@
 # Geplande verbeteringen
 
 ## Bewaking: kiosk-app automatisch terug naar voren
-**Status:** gepland
+**Status:** gebouwd in 1.5.0 als *Heropenen na sluiten* (`number.<tablet>_reopen_after`)
 
 Staat de kioskvergrendeling aan en staat HA Kiosk niet vooraan, dan haalt de app zichzelf na een instelbare tijd terug naar voren. Fully Kiosk heeft deze functie ook.
 

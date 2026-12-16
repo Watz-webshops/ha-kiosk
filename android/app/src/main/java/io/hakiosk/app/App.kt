@@ -11,6 +11,7 @@ class App : Application() {
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Kiosk-verbinding", NotificationManager.IMPORTANCE_MIN))
         nm.createNotificationChannel(NotificationChannel(CHANNEL_LAUNCH, "Kiosk openen", NotificationManager.IMPORTANCE_HIGH))
         Kiosk.applyDeviceOwnerPolicies(this)
+        Foreground.register(this)
     }
 
     companion object {

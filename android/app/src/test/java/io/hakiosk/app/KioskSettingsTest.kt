@@ -85,4 +85,11 @@ class KioskSettingsTest {
         assertEquals(false, base.merge(JSONObject().put("auto_update", false)).autoUpdate)
         assertEquals(true, base.toJson().getBoolean("auto_update"))
     }
+
+    @Test fun reopenAfterIsClamped() {
+        assertEquals(0, base.reopenAfterSec)
+        assertEquals(3600, base.merge(JSONObject().put("reopen_after", 99_999)).reopenAfterSec)
+        assertEquals(0, base.merge(JSONObject().put("reopen_after", -3)).reopenAfterSec)
+        assertEquals(30, base.merge(JSONObject().put("reopen_after", 30)).reopenAfterSec)
+    }
 }

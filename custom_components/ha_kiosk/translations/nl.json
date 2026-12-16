@@ -50,6 +50,9 @@
           "ha": "Home Assistant",
           "start": "App gestart"
         }
+      },
+      "last_reopen": {
+        "name": "Laatst heropend"
       }
     },
     "binary_sensor": {
@@ -125,6 +128,9 @@
       },
       "zoom": {
         "name": "Zoom dashboard"
+      },
+      "reopen_after": {
+        "name": "Heropenen na sluiten"
       }
     },
     "button": {

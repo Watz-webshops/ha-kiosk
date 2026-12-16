@@ -91,6 +91,13 @@ data:
 - **`homeassistant.local` op de tablet** (fout `ERR_NAME_NOT_RESOLVED`): Android vindt `.local`-namen vaak niet. Vanaf 1.3.1 zoekt de app Home Assistant dan zelf in het netwerk (zeroconf, `_home-assistant._tcp`) en schakelt ze over op het IP-adres. Ook als het IP-adres van HA later verandert, vindt ze het terug.
 - **Adres voor tablets** (bovenaan het paneel): gebruikt in de QR-codes, de koppeling en de Companion-melding. Open je HA via `homeassistant.local`, dan staat daar automatisch het netwerkadres van HA, want Android vindt `.local`-adressen vaak niet. Klik op een QR-code om ze te vergroten.
 
+## Heropenen na sluiten
+
+`number.<tablet>_reopen_after` (seconden, ook in het paneel): staat HA Kiosk zo lang niet vooraan, omdat iemand ze sloot of een andere app opende, dan opent ze zichzelf opnieuw. 0 = uit. Werkt los van de kioskvergrendeling.
+- Niet in onderhoudsmodus, niet terwijl het scherm uit is, niet tijdens een app-update, en niet terwijl je in de app-instellingen of de controlelijst zit (ook niet kort nadat die een Android-instelling openden).
+- Zonder device owner moet *Weergeven boven andere apps* aanstaan (zie de controlelijst). Anders verschijnt alleen een melding "Tik om de kiosk te openen".
+- `sensor.<tablet>_last_reopened` toont wanneer de app zichzelf het laatst heropende, handig voor automatiseringen.
+
 ## Laadbegrenzing
 
 Een tablet die altijd aan de lader hangt, spaar je met een **slimme stekker**. Dat werkt op elk toestel: HA zet de stekker uit bij `number.<tablet>_charge_stop_at` en weer aan bij `..._charge_start_at`. Kies de stekker in het paneel of in `text.<tablet>_charger`.
