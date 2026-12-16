@@ -144,13 +144,18 @@ def _register_services(hass: HomeAssistant) -> None:
 
 
 def _device_url(hass: HomeAssistant) -> str | None:
-    """An address tablets on the LAN can reach: HA's internal URL, else its local IP."""
-    from homeassistant.helpers.network import NoURLAvailableError, get_url  # noqa: PLC0415
+    """An address tablets on the LAN can reach: HA's internal URL unless it is an mDNS ".local"
+    name (Android often cannot resolve those), else HA's local IP address."""
+    from urllib.parse import urlparse  # noqa: PLC0415
 
-    try:
-        return get_url(hass, allow_external=False, allow_cloud=False, allow_ip=True, prefer_external=False)
-    except NoURLAvailableError:
+    internal = hass.config.internal_url
+    if internal and not (urlparse(internal).hostname or "").endswith(".local"):
+        return internal.rstrip("/")
+    api = hass.config.api
+    if api is None or not api.local_ip:
         return None
+    scheme = "https" if api.use_ssl else "http"
+    return f"{scheme}://{api.local_ip}:{api.port}"
 
 
 def _qr_svg(data: str) -> str:

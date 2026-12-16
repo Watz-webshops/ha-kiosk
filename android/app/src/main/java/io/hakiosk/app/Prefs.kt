@@ -12,6 +12,17 @@ class Prefs(context: Context) {
         get() = p.getString("ha_url", "") ?: ""
         set(v) = p.edit().putString("ha_url", normalizeBaseUrl(v)).apply()
 
+    /** The address with a host name (e.g. http://homeassistant.local:8123) when [haUrl] was
+     *  replaced by the IP address found on the network; "" otherwise. */
+    var haUrlName: String
+        get() = p.getString("ha_url_name", "") ?: ""
+        set(v) = p.edit().putString("ha_url_name", v).apply()
+
+    /** Instance id of the paired Home Assistant (to find it again on the network). */
+    var haUuid: String
+        get() = p.getString("ha_uuid", "") ?: ""
+        set(v) = p.edit().putString("ha_uuid", v).apply()
+
     /** Path (or full URL) of the dashboard shown in the kiosk, e.g. /lovelace/0 */
     var dashboardPath: String
         get() = p.getString("dashboard_path", "/") ?: "/"

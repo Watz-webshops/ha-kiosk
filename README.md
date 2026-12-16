@@ -88,6 +88,7 @@ data:
 
 - **Zoom dashboard** (`number.<tablet>_zoom`, 50–150 %, ook in het paneel): kleiner dan 100 % zoomt uit. De tablet toont dan het dashboard zoals op een breder scherm, met dezelfde tegelindeling, maar kleiner. Boven 100 % zoomt ze in.
 - **Dashboardbreedte** (`number.<tablet>_layout_width`, px): een vaste breedte, die voorgaat op de zoom. In het paneel vult **Breedte van deze pc gebruiken** de breedte van je pc in, zodat de tablet dezelfde tegelindeling toont als op je pc.
+- **`homeassistant.local` op de tablet** (fout `ERR_NAME_NOT_RESOLVED`): Android vindt `.local`-namen vaak niet. Vanaf 1.3.1 zoekt de app Home Assistant dan zelf in het netwerk (zeroconf, `_home-assistant._tcp`) en schakelt ze over op het IP-adres. Ook als het IP-adres van HA later verandert, vindt ze het terug.
 - **Adres voor tablets** (bovenaan het paneel): gebruikt in de QR-codes, de koppeling en de Companion-melding. Open je HA via `homeassistant.local`, dan staat daar automatisch het netwerkadres van HA, want Android vindt `.local`-adressen vaak niet. Klik op een QR-code om ze te vergroten.
 
 ## Laadbegrenzing

@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit
 
 /** Keeps the websocket to Home Assistant open, reconnecting with backoff. */
 class HaConnection(
+    private val context: android.content.Context,
     private val prefs: Prefs,
     private val scope: CoroutineScope,
     private val onConnected: () -> Unit,
@@ -29,6 +30,7 @@ class HaConnection(
     private var stopped = false
     private var backoffMs = 2_000L
     private var reconnectJob: Job? = null
+    private var failures = 0
 
     fun start() {
         stopped = false
@@ -58,6 +60,7 @@ class HaConnection(
                     Protocol.Incoming.AuthOk -> {
                         authed = true
                         backoffMs = 2_000L
+                        failures = 0
                         Bus.connection.value = "Verbonden"
                         scope.launch { onConnected() }
                     }
@@ -75,6 +78,16 @@ class HaConnection(
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 Log.w(TAG, "websocket failure: ${t.message}")
+                failures++
+                // Name not found (homeassistant.local), or HA moved to another IP: look for it on the network.
+                if (t is java.net.UnknownHostException || failures >= 3) {
+                    scope.launch {
+                        if (HaDiscovery.recover(context, prefs)) {
+                            backoffMs = 2_000L
+                            Bus.ui.tryEmit(UiCommand.SettingsChanged(dashboardChanged = true))
+                        }
+                    }
+                }
                 lost(webSocket)
             }
         })

@@ -1,5 +1,6 @@
 package io.hakiosk.app
 
+import android.net.Uri
 import android.content.Intent
 import android.graphics.Color
 import android.os.Build
@@ -61,8 +62,19 @@ class SetupActivity : ComponentActivity() {
         if (linkUrl != null && linkCode != null) button.performClick()
     }
 
-    /** Returns null on success, else an error message. */
-    private suspend fun pair(baseUrl: String, code: String, name: String): String? = withContext(Dispatchers.IO) {
+    /** Returns null on success, else an error message. When the name (e.g. homeassistant.local)
+     *  cannot be resolved, HA is looked up on the network and paired by its IP address. */
+    private suspend fun pair(baseUrl: String, code: String, name: String): String? {
+        val result = pairAt(baseUrl, code, name)
+        if (result != LOOKUP_FAILED) return result
+        val host = HaDiscovery.hostOf(baseUrl)
+        val found = HaDiscovery.choose(HaDiscovery.discover(this), host, null)
+            ?: return "De tablet vindt $host niet in het netwerk. Vul het IP-adres van Home Assistant in, bv. http://192.168.1.10:8123"
+        val ipUrl = "${Uri.parse(baseUrl).scheme ?: "http"}://${found.ip}:${found.port}"
+        return pairAt(ipUrl, code, name, nameUrl = baseUrl).takeUnless { it == LOOKUP_FAILED } ?: "Kan Home Assistant niet bereiken op $ipUrl"
+    }
+
+    private suspend fun pairAt(baseUrl: String, code: String, name: String, nameUrl: String = ""): String? = withContext(Dispatchers.IO) {
         if (baseUrl.isBlank() || code.length != 6) return@withContext "Vul het adres en de 6-cijferige code in"
         val body = JSONObject()
             .put("code", code)
@@ -78,14 +90,20 @@ class SetupActivity : ComponentActivity() {
                     !r.isSuccessful -> runCatching { JSONObject(text).getString("message") }.getOrDefault("Fout ${r.code}")
                     else -> {
                         prefs.haUrl = baseUrl
+                        prefs.haUrlName = nameUrl
+                        prefs.haUuid = runCatching { JSONObject(text).optString("ha_uuid") }.getOrDefault("")
                         prefs.deviceName = name.ifBlank { prefs.deviceName }
                         prefs.token = JSONObject(text).getString("token")
                         null
                     }
                 }
             }
+        } catch (e: java.net.UnknownHostException) {
+            LOOKUP_FAILED
         } catch (e: Exception) {
             "Kan Home Assistant niet bereiken: ${e.message}"
         }
     }
+
+    private companion object { const val LOOKUP_FAILED = "lookup_failed" }
 }

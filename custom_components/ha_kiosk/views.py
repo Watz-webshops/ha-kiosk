@@ -82,7 +82,10 @@ class PairView(HomeAssistantView):
         )
         if token is None:
             return self.json_message("Ongeldige of verlopen koppelcode", 403)
-        return self.json({"token": token})
+        from homeassistant.helpers import instance_id  # noqa: PLC0415
+
+        ha_uuid = await instance_id.async_get(request.app[KEY_HASS])
+        return self.json({"token": token, "ha_uuid": ha_uuid})
 
 
 class DeviceWebSocketView(HomeAssistantView):

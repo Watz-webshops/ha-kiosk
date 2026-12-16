@@ -104,7 +104,7 @@ class KioskService : LifecycleService(), SensorEventListener {
             if (ttsReady) tts?.language = Locale.getDefault()
         }
 
-        ha = HaConnection(prefs, lifecycleScope, onConnected = ::sendState, onCommand = ::handleCommand)
+        ha = HaConnection(this, prefs, lifecycleScope, onConnected = ::sendState, onCommand = ::handleCommand)
         ha.start()
 
         // Send state when the screen, motion or wake reason changes, and every 30 s as a heartbeat.

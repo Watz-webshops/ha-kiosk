@@ -374,6 +374,7 @@ class HaKioskPanel extends HTMLElement {
         <label for="addr"><b>Adres voor tablets</b></label>
         <input id="addr" type="text" value="${this._esc(this._deviceUrl)}" placeholder="http://192.168.1.10:8123">
         ${localStorage.getItem("ha_kiosk_device_url") ? `<button class="secondary small" id="addr-reset">Automatisch</button>` : ""}
+        ${this._unreachable(this._deviceUrl) ? `<span class="warn" style="flex-basis:100%">Let op: tablets vinden ${this._esc(new URL(this._deviceUrl).host)} vaak niet (ERR_NAME_NOT_RESOLVED). Gebruik het IP-adres${this._info && this._info.device_url && !this._unreachable(this._info.device_url) ? ": <b>" + this._esc(this._info.device_url) + "</b> (klik op Automatisch)" : ""}.</span>` : ""}
         <span class="sub" style="flex-basis:100%">Gebruikt in de QR-codes, de koppeling en de Companion-melding.${
           this._unreachable(this._origin) ? ` Je opent HA nu via <b>${this._esc(new URL(this._origin).host)}</b>; tablets vinden zo'n adres vaak niet, daarom staat hier het adres in je netwerk.` : ""}</span>
       </div>

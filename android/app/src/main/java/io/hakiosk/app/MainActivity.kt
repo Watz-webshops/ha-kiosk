@@ -246,7 +246,23 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (request.isForMainFrame) showErrorAndRetry("Home Assistant niet bereikbaar\n${error.description}")
+                if (!request.isForMainFrame) return
+                val lookup = error.errorCode == ERROR_HOST_LOOKUP
+                val canSearch = lookup || prefs.haUrlName.isNotBlank() || prefs.haUuid.isNotBlank()
+                if (canSearch && error.errorCode in listOf(ERROR_HOST_LOOKUP, ERROR_CONNECT, ERROR_TIMEOUT)) {
+                    errorView.text = "Home Assistant zoeken in het netwerk…"
+                    errorView.visibility = View.VISIBLE
+                    lifecycleScope.launch {
+                        if (HaDiscovery.recover(this@MainActivity, prefs)) {
+                            errorView.visibility = View.GONE
+                            view.loadUrl(prefs.dashboardUrl())
+                        } else {
+                            showErrorAndRetry(hostError(lookup, error.description))
+                        }
+                    }
+                } else {
+                    showErrorAndRetry(hostError(lookup, error.description))
+                }
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -287,6 +303,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun hostError(lookup: Boolean, description: CharSequence): String {
+        val host = HaDiscovery.hostOf(prefs.haUrlName.ifBlank { prefs.haUrl }) ?: prefs.haUrl
+        return if (lookup) {
+            "De tablet vindt $host niet in het netwerk.\n\nStel in de app-instellingen (5× tikken in een hoek) " +
+                "het IP-adres van Home Assistant in, bv. http://192.168.1.10:8123."
+        } else {
+            "Home Assistant niet bereikbaar\n$description"
+        }
+    }
+
     private fun showErrorAndRetry(message: String) {
         errorView.text = "$message\n\nOpnieuw proberen over 10 s…"
         errorView.visibility = View.VISIBLE
@@ -294,7 +320,7 @@ class MainActivity : ComponentActivity() {
         retryJob?.cancel()
         retryJob = lifecycleScope.launch {
             delay(10_000)
-            webView?.reload()
+            webView?.loadUrl(prefs.dashboardUrl())
         }
     }
 
