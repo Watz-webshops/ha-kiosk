@@ -125,6 +125,12 @@
       },
       "charge_max": {
         "name": "Laden: stoppen bij"
+      },
+      "layout_width": {
+        "name": "Dashboardbreedte (uitzoomen)"
+      },
+      "zoom": {
+        "name": "Zoom dashboard"
       }
     },
     "button": {

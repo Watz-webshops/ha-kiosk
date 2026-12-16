@@ -21,19 +21,39 @@ class HaKioskPanel extends HTMLElement {
   set panel(v) { this._panel = v; }
 
   connectedCallback() {
+    this._escKey = (e) => { if (e.key === "Escape" && this._bigQr) { this._bigQr = null; this._render(); } };
+    window.addEventListener("keydown", this._escKey);
     this._refresh = setInterval(() => this._hass && this._load(), 10000);
   }
 
   disconnectedCallback() {
+    window.removeEventListener("keydown", this._escKey);
     clearInterval(this._refresh);
     clearInterval(this._timer);
   }
 
   get _origin() { return window.location.origin; }
 
+  /** True when tablets probably cannot reach this host (mDNS .local or this computer). */
+  _unreachable(url) {
+    try {
+      const h = new URL(url).hostname;
+      return h.endsWith(".local") || h === "localhost" || h.startsWith("127.") || h === "::1";
+    } catch (e) { return true; }
+  }
+
+  /** Address that tablets use: chosen by the user, else this browser's address unless tablets
+   *  cannot reach it (.local, localhost), then HA's internal URL / local IP. */
+  get _deviceUrl() {
+    const saved = localStorage.getItem("ha_kiosk_device_url");
+    if (saved) return saved;
+    const server = this._info && this._info.device_url;
+    return (this._unreachable(this._origin) && server ? server : this._origin).replace(/\/$/, "");
+  }
+
   _downloadUrl() {
     const apk = this._info && this._info.apk;
-    return apk ? `${this._origin}/api/ha_kiosk/download/${apk.filename}` : null;
+    return apk ? `${this._deviceUrl}/api/ha_kiosk/download/${apk.filename}` : null;
   }
 
   async _load() {
@@ -44,7 +64,7 @@ class HaKioskPanel extends HTMLElement {
       if (base.apk) {
         this._info = await this._hass.callWS({
           type: "ha_kiosk/info",
-          download_url: `${this._origin}/api/ha_kiosk/download/${base.apk.filename}`,
+          download_url: `${this._deviceUrl}/api/ha_kiosk/download/${base.apk.filename}`,
         });
       }
       this._error = null;
@@ -74,7 +94,7 @@ class HaKioskPanel extends HTMLElement {
 
   async _invite(service) {
     try {
-      await this._hass.callWS({ type: "ha_kiosk/invite", notify_service: service, ha_url: this._origin });
+      await this._hass.callWS({ type: "ha_kiosk/invite", notify_service: service, ha_url: this._deviceUrl });
       this._toast = "Melding verstuurd: tik op het toestel op Installeren en daarna op Koppelen";
     } catch (e) {
       this._toast = "Fout: " + (e.message || e);
@@ -96,7 +116,7 @@ class HaKioskPanel extends HTMLElement {
         <div class="card" style="grid-column: 1 / -1">
           <h2>Installeren op toestellen met de Companion-app</h2>
           <p class="sub">Kies een toestel: het krijgt een melding met twee knoppen. <b>Installeren</b> downloadt de app (open de download en tik op Installeren), daarna koppelt <b>Koppelen</b> de app vanzelf met dit Home Assistant. De koppeling blijft 24 uur geldig. Android vraagt altijd één bevestiging op het toestel zelf; zonder MDM kan geen app dat overslaan.</p>
-          <p class="sub">Adres dat het toestel gebruikt: <b>${this._esc(this._origin)}</b> (het adres waarmee je deze pagina nu opent).</p>
+          <p class="sub">Adres dat het toestel gebruikt: <b>${this._esc(this._deviceUrl)}</b> (in te stellen bovenaan deze pagina).</p>
           <table><tbody>${rows}</tbody></table>
         </div>`;
   }
@@ -212,6 +232,12 @@ class HaKioskPanel extends HTMLElement {
             ${num("screensaver_timeout", "Screensaver (klok) na", 0, 86400, "s", "0 = nooit" + left(st.seconds_until_screensaver))}
             ${num("screensaver_brightness", "Helderheid screensaver", 0, 100, "%")}
             ${num("screen_timeout", "Scherm uit na", 0, 86400, "s", "0 = nooit" + left(st.seconds_until_screen_off))}
+            <label class="field"><span>Zoom dashboard</span>
+              <span><input type="range" min="50" max="150" step="5" data-dev="${id}" data-key="zoom" value="${this._esc(c.zoom ?? 100)}"
+                oninput="this.nextElementSibling.textContent = this.value + ' %'"> <b>${this._esc(c.zoom ?? 100)} %</b></span>
+              <small>Kleiner dan 100 %: uitzoomen, meer tegels zichtbaar. 100 % = normaal.</small></label>
+            ${num("layout_width", "Dashboardbreedte (uitzoomen)", 0, 3840, "px", "Of een vaste breedte (gaat voor op zoom): zelfde tegelindeling als op een scherm van deze breedte. 0 = uit.")}
+            <p><button class="secondary small" data-dev="${id}" data-pcwidth="1">Breedte van deze pc gebruiken</button></p>
             <label class="field"><span>Oriëntatie</span>
               <select data-dev="${id}" data-key="orientation">${orient}</select></label>
           </div>
@@ -245,7 +271,7 @@ class HaKioskPanel extends HTMLElement {
 
   async _newCode() {
     try {
-      this._pair = await this._hass.callWS({ type: "ha_kiosk/pairing_code", ha_url: this._origin });
+      this._pair = await this._hass.callWS({ type: "ha_kiosk/pairing_code", ha_url: this._deviceUrl });
       clearInterval(this._timer);
       this._timer = setInterval(() => this._render(), 1000);
     } catch (e) {
@@ -270,7 +296,7 @@ class HaKioskPanel extends HTMLElement {
         pairHtml = `
           <div class="code">${this._esc(this._pair.code)}</div>
           <p>Geldig nog ${m}:${s}. Vul in de app deze code en dit adres in:</p>
-          <p class="mono">${this._esc(this._origin)}</p>
+          <p class="mono">${this._esc(this._deviceUrl)}</p>
           <p>Op de tablet zelf? <a class="btn" href="${this._esc(this._pair.link)}">Open in Kiosk-app</a></p>
           <p>Andere tablet? Scan deze code met de camera:</p>
           <div class="qr">${this._pair.qr_svg || ""}</div>
@@ -308,7 +334,14 @@ class HaKioskPanel extends HTMLElement {
         a.btn, button { display:inline-block; background: var(--primary-color); color: var(--text-primary-color, #fff);
                 border:0; border-radius: 8px; padding: 10px 18px; font-size: 15px; text-decoration:none; cursor:pointer; }
         button.secondary { background: transparent; color: var(--primary-color); border: 1px solid var(--primary-color); }
-        .qr svg { width: 180px; height: 180px; background:#fff; border-radius:8px; }
+        .qr { cursor: zoom-in; max-width: 260px; }
+        .qr svg { display:block; width:100%; height:auto; aspect-ratio:1/1; shape-rendering:crispEdges; border-radius:8px; }
+        .qrbig { position: fixed; inset: 0; background: rgba(0,0,0,.75); display:flex; align-items:center; justify-content:center; z-index: 10; cursor: zoom-out; }
+        .qrbig div { width: 80vmin; height: 80vmin; background:#fff; border-radius: 12px; }
+        .qrbig svg { display:block; width:100%; height:100%; shape-rendering:crispEdges; }
+        .addr { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin: 0 0 16px; max-width:1100px; box-sizing:border-box; }
+        .addr input { flex: 1 1 260px; background: var(--card-background-color); color: var(--primary-text-color);
+                border: 1px solid var(--divider-color, #888); border-radius: 6px; padding: 8px; font-size: 14px; }
         .code { font-size: 44px; letter-spacing: 8px; font-weight: 600; font-family: monospace; margin: 4px 0; }
         .mono { font-family: monospace; word-break: break-all; }
         .sub { color: var(--secondary-text-color); font-size: 13px; }
@@ -337,6 +370,14 @@ class HaKioskPanel extends HTMLElement {
       </style>
       <h1>Kiosk-app</h1>
       ${this._error ? `<p class="err">${this._esc(this._error)}</p>` : ""}
+      <div class="card addr">
+        <label for="addr"><b>Adres voor tablets</b></label>
+        <input id="addr" type="text" value="${this._esc(this._deviceUrl)}" placeholder="http://192.168.1.10:8123">
+        ${localStorage.getItem("ha_kiosk_device_url") ? `<button class="secondary small" id="addr-reset">Automatisch</button>` : ""}
+        <span class="sub" style="flex-basis:100%">Gebruikt in de QR-codes, de koppeling en de Companion-melding.${
+          this._unreachable(this._origin) ? ` Je opent HA nu via <b>${this._esc(new URL(this._origin).host)}</b>; tablets vinden zo'n adres vaak niet, daarom staat hier het adres in je netwerk.` : ""}</span>
+      </div>
+      ${this._bigQr ? `<div class="qrbig" id="qrbig"><div>${this._bigQr}</div></div>` : ""}
       <div class="grid">
         <div class="card">
           <h2><span class="step">1</span>App downloaden</h2>
@@ -371,6 +412,25 @@ class HaKioskPanel extends HTMLElement {
       ${this._toast ? `<div class="toast">${this._esc(this._toast)}</div>` : ""}`;
     if (this._toast) { clearTimeout(this._toastTimer); this._toastTimer = setTimeout(() => { this._toast = null; this._render(); }, 2000); }
 
+    const addr = this.shadowRoot.getElementById("addr");
+    if (addr) addr.addEventListener("change", () => {
+      const v = addr.value.trim().replace(/\/$/, "");
+      if (v && !/^https?:\/\/\S+$/.test(v)) { this._toast = "Adres moet beginnen met http:// of https://"; this._render(); return; }
+      if (v) localStorage.setItem("ha_kiosk_device_url", v); else localStorage.removeItem("ha_kiosk_device_url");
+      this._pair = null;
+      this._load();
+    });
+    const reset = this.shadowRoot.getElementById("addr-reset");
+    if (reset) reset.addEventListener("click", () => { localStorage.removeItem("ha_kiosk_device_url"); this._pair = null; this._load(); });
+    this.shadowRoot.querySelectorAll(".qr").forEach((q) =>
+      q.addEventListener("click", () => { this._bigQr = q.innerHTML; this._render(); }));
+    const big = this.shadowRoot.getElementById("qrbig");
+    if (big) big.addEventListener("click", () => { this._bigQr = null; this._render(); });
+    this.shadowRoot.querySelectorAll("[data-pcwidth]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const w = Math.round(this.getBoundingClientRect().width / 10) * 10;
+        this._setConfig(b.dataset.dev, { layout_width: w });
+      }));
     const btn = this.shadowRoot.getElementById("pair");
     if (btn) btn.addEventListener("click", () => this._newCode());
     this.shadowRoot.querySelectorAll("[data-open]").forEach((b) =>
@@ -393,7 +453,7 @@ class HaKioskPanel extends HTMLElement {
         const key = el.dataset.key;
         let value;
         if (el.type === "checkbox") value = el.checked;
-        else if (el.type === "number") value = Number(el.value);
+        else if ((el.type === "number" || el.type === "range")) value = Number(el.value);
         else value = el.value.trim();
         if (key === "pin" && !/^[0-9]{4,8}$/.test(value)) { this._toast = "Pincode: 4 tot 8 cijfers"; this._render(); return; }
         this._setConfig(el.dataset.dev, { [key]: value });

@@ -125,6 +125,12 @@
       },
       "charge_max": {
         "name": "Charge: stop at"
+      },
+      "layout_width": {
+        "name": "Dashboard width (zoom out)"
+      },
+      "zoom": {
+        "name": "Dashboard zoom"
       }
     },
     "button": {

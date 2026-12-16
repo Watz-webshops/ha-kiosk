@@ -84,6 +84,12 @@ data:
   url: /lovelace/camera
 ```
 
+## Zoom en adres voor tablets
+
+- **Zoom dashboard** (`number.<tablet>_zoom`, 50–150 %, ook in het paneel): kleiner dan 100 % zoomt uit. De tablet toont dan het dashboard zoals op een breder scherm, met dezelfde tegelindeling, maar kleiner. Boven 100 % zoomt ze in.
+- **Dashboardbreedte** (`number.<tablet>_layout_width`, px): een vaste breedte, die voorgaat op de zoom. In het paneel vult **Breedte van deze pc gebruiken** de breedte van je pc in, zodat de tablet dezelfde tegelindeling toont als op je pc.
+- **Adres voor tablets** (bovenaan het paneel): gebruikt in de QR-codes, de koppeling en de Companion-melding. Open je HA via `homeassistant.local`, dan staat daar automatisch het netwerkadres van HA, want Android vindt `.local`-adressen vaak niet. Klik op een QR-code om ze te vergroten.
+
 ## Laadbegrenzing
 
 Twee manieren om de batterij te sparen bij een tablet die altijd aan de lader hangt:

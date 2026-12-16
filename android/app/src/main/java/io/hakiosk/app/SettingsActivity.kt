@@ -29,6 +29,8 @@ class SettingsActivity : ComponentActivity() {
         val lock = form.toggle("Kiosk vergrendelen (app niet verlaten)", prefs.kioskLock)
         val saver = form.field("Screensaver (klok) na … seconden (0 = uit)", prefs.screensaverTimeoutSec.toString(), InputType.TYPE_CLASS_NUMBER)
         val maintenance = form.toggle("Onderhoudsmodus (ontgrendeld, geen timers)", prefs.maintenance)
+        val zoom = form.field("Zoom dashboard in % (50-150, 100 = normaal)", prefs.zoom.toString(), InputType.TYPE_CLASS_NUMBER)
+        val layout = form.field("Dashboardbreedte in px, uitzoomen (0 = uit)", prefs.layoutWidth.toString(), InputType.TYPE_CLASS_NUMBER)
         val pin = form.field("Pincode voor dit menu", prefs.pin, InputType.TYPE_CLASS_NUMBER)
 
         form.button("Opslaan") {
@@ -40,6 +42,8 @@ class SettingsActivity : ComponentActivity() {
             prefs.kioskLock = lock.isChecked
             prefs.screensaverTimeoutSec = saver.text.toString().toIntOrNull() ?: 0
             prefs.maintenance = maintenance.isChecked
+            prefs.zoom = zoom.text.toString().toIntOrNull() ?: 100
+            prefs.layoutWidth = layout.text.toString().toIntOrNull() ?: 0
             if (pin.text.length >= 4) prefs.pin = pin.text.toString()
             if (!lock.isChecked && isInLockTask()) runCatching { stopLockTask() }
             KioskService.start(this, restart = true)

@@ -143,10 +143,21 @@ def _register_services(hass: HomeAssistant) -> None:
 # ---- websocket commands for the panel ----------------------------------------
 
 
+def _device_url(hass: HomeAssistant) -> str | None:
+    """An address tablets on the LAN can reach: HA's internal URL, else its local IP."""
+    from homeassistant.helpers.network import NoURLAvailableError, get_url  # noqa: PLC0415
+
+    try:
+        return get_url(hass, allow_external=False, allow_cloud=False, allow_ip=True, prefer_external=False)
+    except NoURLAvailableError:
+        return None
+
+
 def _qr_svg(data: str) -> str:
     import segno  # noqa: PLC0415 - only needed by the panel
 
-    return segno.make(data, error="m").svg_inline(scale=6, border=2)
+    # omitsize: a viewBox instead of a fixed size, so CSS scales the code instead of cropping it.
+    return segno.make(data, error="m").svg_inline(scale=6, border=4, omitsize=True, light="#fff")
 
 
 @websocket_api.require_admin
@@ -170,6 +181,7 @@ async def ws_info(
         {
             "apk": apk,
             "qr_svg": qr,
+            "device_url": _device_url(hass),
             "devices": [
                 {
                     "device_id": d.device_id,

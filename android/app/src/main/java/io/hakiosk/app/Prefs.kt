@@ -79,6 +79,16 @@ class Prefs(context: Context) {
         get() = p.getBoolean("maintenance", false)
         set(v) = p.edit().putBoolean("maintenance", v).apply()
 
+    /** Dashboard zoom in %, 50-150; 100 = normal. */
+    var zoom: Int
+        get() = p.getInt("zoom", 100)
+        set(v) = p.edit().putInt("zoom", v.coerceIn(50, 150)).apply()
+
+    /** Lay the dashboard out at this width (CSS px) and scale it to the screen; 0 = off. */
+    var layoutWidth: Int
+        get() = p.getInt("layout_width", 0)
+        set(v) = p.edit().putInt("layout_width", KioskSettings.clampLayoutWidth(v)).apply()
+
     /** Device charge limit wanted by HA: "" = leave alone, "on" or "off". */
     var chargeLimit: String
         get() = p.getString("charge_limit", "") ?: ""

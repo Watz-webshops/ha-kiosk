@@ -18,6 +18,8 @@ data class KioskSettings(
     val chargeLimitKey: String = "",
     val chargeLimitOn: String = "",
     val chargeLimitOff: String = "",
+    val layoutWidth: Int = 0,
+    val zoom: Int = 100,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("dashboard_path", dashboardPath)
@@ -33,6 +35,8 @@ data class KioskSettings(
         .put("charge_limit_key", chargeLimitKey)
         .put("charge_limit_on", chargeLimitOn)
         .put("charge_limit_off", chargeLimitOff)
+        .put("layout_width", layoutWidth)
+        .put("zoom", zoom)
 
     /** Apply the keys present in [json]; unknown or invalid values are ignored. */
     fun merge(json: JSONObject): KioskSettings {
@@ -62,16 +66,21 @@ data class KioskSettings(
                 .takeIf { it.isEmpty() || ChargeLimit.validRef(it) } ?: chargeLimitKey,
             chargeLimitOn = value("charge_limit_on", chargeLimitOn),
             chargeLimitOff = value("charge_limit_off", chargeLimitOff),
+            zoom = int("zoom", zoom, 50, 150),
+            layoutWidth = if (json.has("layout_width")) clampLayoutWidth(json.optInt("layout_width", layoutWidth)) else layoutWidth,
         )
     }
 
     companion object {
+        /** 0 = off, else 320-3840 CSS px. */
+        fun clampLayoutWidth(v: Int) = if (v <= 0) 0 else v.coerceIn(320, 3840)
+
         val ORIENTATIONS = listOf("auto", "portrait", "landscape", "reverse_portrait", "reverse_landscape")
 
         fun from(p: Prefs) = KioskSettings(
             p.dashboardPath, p.screenTimeoutSec, p.motionEnabled, p.motionSensitivity, p.kioskLock,
             p.screensaverTimeoutSec, p.screensaverBrightness, p.orientation, p.maintenance,
-            p.chargeLimit, p.chargeLimitKey, p.chargeLimitOn, p.chargeLimitOff,
+            p.chargeLimit, p.chargeLimitKey, p.chargeLimitOn, p.chargeLimitOff, p.layoutWidth, p.zoom,
         )
 
         /** A new PIN from HA: 4-8 digits, else null. */
@@ -94,4 +103,6 @@ fun Prefs.save(s: KioskSettings) {
     chargeLimitKey = s.chargeLimitKey
     chargeLimitOn = s.chargeLimitOn
     chargeLimitOff = s.chargeLimitOff
+    layoutWidth = s.layoutWidth
+    zoom = s.zoom
 }

@@ -94,4 +94,18 @@ class KioskSettingsTest {
         assertEquals("Batterijbescherming uit (system:x)", ChargeLimit.describe("system:x", "0", "1", "0", emptyMap()))
         assertEquals("Geen laadbegrenzing-instelling gevonden", ChargeLimit.describe(null, null, "1", "0", emptyMap()))
     }
+
+    @Test fun layoutWidthIsClamped() {
+        assertEquals(0, base.merge(JSONObject().put("layout_width", 0)).layoutWidth)
+        assertEquals(320, base.merge(JSONObject().put("layout_width", 100)).layoutWidth)
+        assertEquals(3840, base.merge(JSONObject().put("layout_width", 9999)).layoutWidth)
+        val s = base.merge(JSONObject().put("layout_width", 1280))
+        assertEquals(1280, s.toJson().getInt("layout_width"))
+        assertEquals(1280, s.merge(JSONObject().put("screen_timeout", 5)).layoutWidth)
+        assertEquals(100, base.zoom)
+        assertEquals(50, base.merge(JSONObject().put("zoom", 20)).zoom)
+        assertEquals(150, base.merge(JSONObject().put("zoom", 400)).zoom)
+        assertEquals(80, base.merge(JSONObject().put("zoom", 80)).toJson().getInt("zoom"))
+        assertTrue(layoutScript(1280, "0.6250").contains("width=1280, initial-scale=0.6250"))
+    }
 }

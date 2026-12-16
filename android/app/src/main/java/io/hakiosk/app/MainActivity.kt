@@ -163,6 +163,7 @@ class MainActivity : ComponentActivity() {
         hideSystemBars()
         KioskService.start(this, camera = true)
         applyKioskLock()
+        reloadIfLayoutChanged()
         publishState()
     }
 
@@ -233,8 +234,12 @@ class MainActivity : ComponentActivity() {
         }
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)
+        wv.addOnLayoutChangeListener { v, l, _, r, _, _, ol, _, or_ -> if (r - l != or_ - ol) applyLayoutWidth(v as WebView) }
         wv.webViewClient = object : WebViewClient() {
+            override fun onPageCommitVisible(view: WebView, url: String) = applyLayoutWidth(view)
+
             override fun onPageFinished(view: WebView, url: String) {
+                applyLayoutWidth(view)
                 errorView.visibility = View.GONE
                 view.visibility = View.VISIBLE
                 publishState()
@@ -252,7 +257,34 @@ class MainActivity : ComponentActivity() {
         }
         root.addView(wv, 1, FrameLayout.LayoutParams(-1, -1))
         webView = wv
+        appliedLayoutWidth = prefs.layoutWidth
+        appliedZoom = prefs.zoom
         wv.loadUrl(prefs.dashboardUrl())
+    }
+
+    /** Layout width and zoom the current page was loaded with; a change needs a reload. */
+    private var appliedLayoutWidth = 0
+    private var appliedZoom = 100
+
+    /** "Zoom out": lay the dashboard out at a fixed width (like the PC it was designed on) and
+     *  scale it to fit, instead of letting the responsive dashboard move the cards around. */
+    private fun applyLayoutWidth(view: WebView) {
+        if (view.width <= 0) return
+        val cssWidth = view.width / resources.displayMetrics.density
+        // A fixed width wins; else zoom: 50 % lays the page out twice as wide and shows it at half size.
+        val w = prefs.layoutWidth.takeIf { it > 0 }
+            ?: if (prefs.zoom != 100) (cssWidth * 100 / prefs.zoom).toInt() else return
+        val scale = "%.4f".format(java.util.Locale.US, cssWidth / w)
+        view.evaluateJavascript(layoutScript(w, scale), null)
+    }
+
+    /** Reload when the layout width changed (0 brings back HA's own viewport). */
+    private fun reloadIfLayoutChanged() {
+        if (prefs.layoutWidth != appliedLayoutWidth || prefs.zoom != appliedZoom) {
+            appliedLayoutWidth = prefs.layoutWidth
+            appliedZoom = prefs.zoom
+            webView?.reload()
+        }
     }
 
     private fun showErrorAndRetry(message: String) {
@@ -290,6 +322,7 @@ class MainActivity : ComponentActivity() {
             UiCommand.OpenSettings -> openSettings()
             is UiCommand.SettingsChanged -> {
                 if (cmd.dashboardChanged) webView?.loadUrl(prefs.dashboardUrl())
+                reloadIfLayoutChanged()
                 applyOrientation()
                 applyMaintenance()
                 if (screensaverOn) applyBrightness()
@@ -500,3 +533,19 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_RELOAD = "reload"
     }
 }
+
+/** Sets the page's viewport to [width] CSS px at [scale], and keeps it there if the page changes it. */
+internal fun layoutScript(width: Int, scale: String): String = """
+(function(){
+  var c = 'width=$width, initial-scale=$scale, minimum-scale=$scale, maximum-scale=$scale, user-scalable=no';
+  function apply(){
+    var m = document.querySelector('meta[name="viewport"]');
+    if (!m) { m = document.createElement('meta'); m.name = 'viewport'; (document.head || document.documentElement).appendChild(m); }
+    if (m.getAttribute('content') !== c) m.setAttribute('content', c);
+  }
+  apply();
+  if (window.__hakioskViewport) window.__hakioskViewport.disconnect();
+  window.__hakioskViewport = new MutationObserver(apply);
+  window.__hakioskViewport.observe(document.head || document.documentElement, {subtree: true, childList: true, attributes: true, attributeFilter: ['content']});
+})();
+""".trimIndent()
