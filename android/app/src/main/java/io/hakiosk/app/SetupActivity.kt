@@ -79,6 +79,7 @@ class SetupActivity : ComponentActivity() {
         val body = JSONObject()
             .put("code", code)
             .put("device_id", prefs.deviceId)
+            .put("android_id", prefs.androidId)
             .put("name", name.ifBlank { prefs.deviceName })
             .put("model", "${Build.MANUFACTURER} ${Build.MODEL}")
             .toString().toRequestBody("application/json".toMediaType())
@@ -94,6 +95,8 @@ class SetupActivity : ComponentActivity() {
                         prefs.haUuid = runCatching { JSONObject(text).optString("ha_uuid") }.getOrDefault("")
                         prefs.deviceName = name.ifBlank { prefs.deviceName }
                         prefs.token = JSONObject(text).getString("token")
+                        // HA recognised this tablet from an earlier pairing: continue as that device.
+                        JSONObject(text).optString("device_id").takeIf { it.isNotBlank() }?.let { prefs.deviceId = it }
                         null
                     }
                 }

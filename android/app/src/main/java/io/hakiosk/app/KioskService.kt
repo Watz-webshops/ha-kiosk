@@ -279,6 +279,7 @@ class KioskService : LifecycleService(), SensorEventListener {
             "screensaver_on" to screen.screensaverOn,
             "orientation" to screen.orientation,
             "maintenance" to prefs.maintenance,
+            "android_id" to prefs.androidId,
             "last_reopen" to (if (lastReopen > 0) lastReopen / 1000 else null),
             "wake_reason" to wake.reason,
             "wake_time" to wake.at / 1000,

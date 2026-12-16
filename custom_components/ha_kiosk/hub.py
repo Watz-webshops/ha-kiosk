@@ -70,6 +70,9 @@ class KioskDevice:
     options: dict[str, Any] = field(default_factory=lambda: {"charger_entity": "", "charge_min": 20, "charge_max": 80})
     # When HA last pushed an app update to this tablet (monotonic seconds).
     last_auto_update: float = -1e9
+    # Settings.Secure.ANDROID_ID of the tablet: stays the same when the app is reinstalled, so a
+    # re-paired tablet is recognised (1.5.3+; "" for tablets that never reported it).
+    android_id: str = ""
     # Since when the tablet reports an update as busy (monotonic seconds), else None.
     update_busy_since: float | None = None
 
@@ -103,6 +106,7 @@ class KioskDevice:
             "name": self.name,
             "model": self.model,
             "token_hash": self.token_hash,
+            "android_id": self.android_id,
             "app_version": self.state.get("app_version"),
             "options": self.options,
         }
@@ -177,6 +181,7 @@ class KioskHub:
                 name=item["name"],
                 model=item.get("model", ""),
                 token_hash=item["token_hash"],
+                android_id=item.get("android_id", ""),
             )
             if item.get("app_version"):
                 dev.state["app_version"] = item["app_version"]
@@ -221,8 +226,13 @@ class KioskHub:
         await dev.async_send_command("install_update")
 
     @callback
-    def async_pair(self, code: str, device_id: str, name: str, model: str) -> str | None:
-        """Exchange a pairing code for a device token. None when the code is wrong."""
+    def async_pair(
+        self, code: str, device_id: str, name: str, model: str, android_id: str = ""
+    ) -> tuple[str, str] | None:
+        """Exchange a pairing code for (device token, device id). None when the code is wrong.
+
+        A tablet that was paired before (same ANDROID_ID, e.g. after reinstalling the app) gets
+        its old device id back, so it keeps its entities and settings instead of appearing twice."""
         now = time.time()
         entry = self._pairing.get(code)
         if entry is None or entry["expires"] < now:
@@ -237,12 +247,18 @@ class KioskHub:
         token = secrets.token_urlsafe(32)
         existing = self.devices.get(device_id)
         if existing is not None:
-            existing.token_hash = _hash_token(token)
             existing.name = name or existing.name
+        elif android_id:
+            existing = next((d for d in self.devices.values() if d.android_id == android_id), None)
+        if existing is not None:
+            existing.token_hash = _hash_token(token)
             existing.model = model or existing.model
+            existing.android_id = android_id or existing.android_id
+            if existing.ws is not None and not existing.ws.closed:
+                self.hass.async_create_task(existing.ws.close())
             self.async_save()
             existing.notify()
-            return token
+            return token, existing.device_id
 
         dev = KioskDevice(
             hub=self,
@@ -250,11 +266,12 @@ class KioskHub:
             name=name or "Kiosk tablet",
             model=model,
             token_hash=_hash_token(token),
+            android_id=android_id,
         )
         self.devices[device_id] = dev
         self.async_save()
         async_dispatcher_send(self.hass, SIGNAL_NEW_DEVICE, dev)
-        return token
+        return token, device_id
 
     @callback
     def authenticate(self, device_id: str, token: str) -> KioskDevice | None:
@@ -344,6 +361,10 @@ class KioskHub:
                     old_version = dev.state.get("app_version")
                     dev.state.update(data["data"])
                     dev.track_update_status()
+                    aid = dev.state.get("android_id")
+                    if isinstance(aid, str) and aid and aid != dev.android_id:
+                        dev.android_id = aid
+                        self.async_save()
                     if dev.state.get("app_version") != old_version:
                         self.async_save()
                     dev.notify()

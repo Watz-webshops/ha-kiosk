@@ -28,10 +28,18 @@ class Prefs(context: Context) {
         get() = p.getString("dashboard_path", "/") ?: "/"
         set(v) = p.edit().putString("dashboard_path", v.ifBlank { "/" }).apply()
 
-    val deviceId: String
+    /** Random id, or the id HA hands back when it recognises this tablet from an earlier pairing. */
+    var deviceId: String
         get() = p.getString("device_id", null) ?: UUID.randomUUID().toString().also {
             p.edit().putString("device_id", it).apply()
         }
+        set(v) { if (v.isNotBlank()) p.edit().putString("device_id", v).apply() }
+
+    /** Settings.Secure.ANDROID_ID: the same after reinstalling the app (same signing key), so HA
+     *  recognises a re-paired tablet instead of adding it twice. */
+    val androidId: String = runCatching {
+        android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID)
+    }.getOrNull().orEmpty()
 
     var deviceName: String
         get() = p.getString("device_name", null) ?: "${Build.MANUFACTURER} ${Build.MODEL}"

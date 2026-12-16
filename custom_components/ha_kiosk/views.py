@@ -77,15 +77,17 @@ class PairView(HomeAssistantView):
         device_id = str(body.get("device_id", "")).strip()
         if not code or not device_id or len(device_id) > 64:
             return self.json_message("code and device_id are required", 400)
-        token = hub.async_pair(
-            code, device_id, str(body.get("name", ""))[:64], str(body.get("model", ""))[:64]
+        paired = hub.async_pair(
+            code, device_id, str(body.get("name", ""))[:64], str(body.get("model", ""))[:64],
+            str(body.get("android_id", ""))[:64],
         )
-        if token is None:
+        if paired is None:
             return self.json_message("Ongeldige of verlopen koppelcode", 403)
+        token, device_id = paired
         from homeassistant.helpers import instance_id  # noqa: PLC0415
 
         ha_uuid = await instance_id.async_get(request.app[KEY_HASS])
-        return self.json({"token": token, "ha_uuid": ha_uuid})
+        return self.json({"token": token, "device_id": device_id, "ha_uuid": ha_uuid})
 
 
 class DeviceWebSocketView(HomeAssistantView):

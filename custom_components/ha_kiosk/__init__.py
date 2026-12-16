@@ -44,6 +44,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         websocket_api.async_register_command(hass, ws_set_config)
         websocket_api.async_register_command(hass, ws_command)
         websocket_api.async_register_command(hass, ws_set_options)
+        websocket_api.async_register_command(hass, ws_remove_device)
         _register_services(hass)
         hass.data[_HTTP_REGISTERED] = True
 
@@ -214,6 +215,7 @@ async def ws_info(
                     "battery": d.state.get("battery"),
                     "settings": d.settings,
                     "options": d.options,
+                    "duplicate_of": _duplicate_of(hub, d),
                     "state": {
                         k: d.state.get(k)
                         for k in (
@@ -438,4 +440,39 @@ async def ws_set_options(
         connection.send_error(msg["id"], "invalid", "Minimum moet lager zijn dan maximum")
         return
     hub.async_set_options(dev, **new)
+    connection.send_result(msg["id"])
+
+
+def _duplicate_of(hub: KioskHub, dev: KioskDevice) -> str | None:
+    """Name of a newer pairing of the same tablet, for an offline entry left behind when the app
+    was reinstalled: same ANDROID_ID, or (for apps before 1.5.3) same model and online."""
+    if dev.connected:
+        return None
+    for other in hub.devices.values():
+        if other is dev:
+            continue
+        if dev.android_id and other.android_id == dev.android_id:
+            return other.name
+        if not dev.android_id and other.connected and other.model and other.model == dev.model:
+            return other.name
+    return None
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "ha_kiosk/remove_device", vol.Required("device_id"): str}
+)
+@websocket_api.async_response
+async def ws_remove_device(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Remove a tablet: revokes its token and deletes its device and entities in HA."""
+    hub: KioskHub | None = hass.data.get(DOMAIN)
+    if hub is None or msg["device_id"] not in hub.devices:
+        connection.send_error(msg["id"], "not_found", "Onbekende tablet")
+        return
+    hub.async_remove_device(msg["device_id"])
+    reg = dr.async_get(hass)
+    if entry := reg.async_get_device(identifiers={(DOMAIN, msg["device_id"])}):
+        reg.async_remove_device(entry.id)
     connection.send_result(msg["id"])

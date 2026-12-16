@@ -121,6 +121,18 @@ class HaKioskPanel extends HTMLElement {
         </div>`;
   }
 
+  async _remove(deviceId, name) {
+    if (!confirm(`"${name}" verwijderen uit HA Kiosk? De tablet en haar entiteiten verdwijnen uit Home Assistant. Een tablet die nog bestaat, moet daarna opnieuw gekoppeld worden.`)) return;
+    try {
+      await this._hass.callWS({ type: "ha_kiosk/remove_device", device_id: deviceId });
+      this._toast = "Verwijderd";
+      if (this._open === deviceId) this._open = null;
+    } catch (e) {
+      this._toast = "Fout: " + (e.message || e);
+    }
+    this._load();
+  }
+
   async _command(deviceId, command) {
     try {
       await this._hass.callWS({ type: "ha_kiosk/command", device_id: deviceId, command });
@@ -279,11 +291,11 @@ class HaKioskPanel extends HTMLElement {
     const rows = devices.length
       ? devices.map((d) => `
           <tr>
-            <td>${this._esc(d.name)}<div class="sub">${this._esc(d.model)}</div></td>
+            <td>${this._esc(d.name)}<div class="sub">${this._esc(d.model)}</div>${d.duplicate_of ? `<div class="warn">Waarschijnlijk een oude koppeling van "${this._esc(d.duplicate_of)}"</div>` : ""}</td>
             <td><span class="dot ${d.connected ? "on" : ""}"></span>${d.connected ? "Online" : "Offline"}</td>
             <td>${this._esc(d.app_version || "–")}${d.app_version && latest && d.app_version !== latest ? ' <span class="warn">update</span>' : ""}</td>
             <td>${d.battery != null ? this._esc(d.battery) + "%" : "–"}</td>
-            <td class="right"><button class="secondary small" data-open="${this._esc(d.device_id)}">${this._open === d.device_id ? "Sluiten" : "Instellingen"}</button></td>
+            <td class="right">${d.connected ? "" : `<button class="secondary small" data-remove="${this._esc(d.device_id)}" data-name="${this._esc(d.name)}">Verwijderen</button> `}<button class="secondary small" data-open="${this._esc(d.device_id)}">${this._open === d.device_id ? "Sluiten" : "Instellingen"}</button></td>
           </tr>
           ${this._open === d.device_id ? `<tr class="open"><td colspan="5">${this._settingsHtml(d)}</td></tr>` : ""}`).join("")
       : `<tr><td colspan="5" class="sub">Nog geen tablets gekoppeld.</td></tr>`;
@@ -406,6 +418,8 @@ class HaKioskPanel extends HTMLElement {
         this._open = this._open === b.dataset.open ? null : b.dataset.open;
         this._render();
       }));
+    this.shadowRoot.querySelectorAll("[data-remove]").forEach((b) =>
+      b.addEventListener("click", () => this._remove(b.dataset.remove, b.dataset.name)));
     this.shadowRoot.querySelectorAll("[data-invite]").forEach((b) =>
       b.addEventListener("click", () => this._invite(b.dataset.invite)));
     this.shadowRoot.querySelectorAll("[data-cmd]").forEach((b) =>
