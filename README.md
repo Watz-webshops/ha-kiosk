@@ -116,8 +116,11 @@ Twee manieren om de batterij te sparen bij een tablet die altijd aan de lader ha
 
 1. Verhoog `VERSION_CODE` en `VERSION_NAME` in `android/gradle.properties`, en `version` in `custom_components/ha_kiosk/manifest.json`.
 2. `scripts/build_apk.sh` (vereist Android SDK + `android/keystore.properties`).
-3. Commit en push, maak dan op GitHub een release met tag `vX.Y.Z`.
-4. HACS meldt de update in HA → installeren → HA herstarten. De `update`-entity per tablet toont dan de nieuwe app-versie (tablets kijken ook zelf elk uur).
+3. Commit en push naar `main`. GitHub maakt dan zelf de release `vX.Y.Z` aan (workflow `.github/workflows/release.yml`), met de APK erbij.
+4. Elke HA-installatie met HA Kiosk ziet de update vanzelf: HACS controleert regelmatig, en de update verschijnt onder **Instellingen → Updates**. Niet willen wachten? HACS → HA Kiosk → ⋮ → *Update informatie*. Installeren en HA herstarten.
+5. Daarna bieden de tablets de nieuwe app aan via `update.<tablet>_app`. Ze kijken ook zelf elk uur.
+
+Tip: wil je de integratie zonder klik bijwerken, maak dan zelf een automatisering in HA. Trigger: `update.ha_kiosk_update` wordt *aan*. Acties: `update.install` en daarna `homeassistant.restart`. HACS doet dit zelf niet.
 
 **Bewaar `android/keystore/release.jks` en `android/keystore.properties` veilig** (ze staan in `.gitignore`).
 Een APK met een andere sleutel kan niet over de bestaande app heen geïnstalleerd worden.

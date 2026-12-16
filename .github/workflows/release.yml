@@ -1,0 +1,39 @@
+# Creates a GitHub release (tag vX.Y.Z) when the integration's version changes on main,
+# so HACS offers the update to every Home Assistant that installed HA Kiosk.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - custom_components/ha_kiosk/manifest.json
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        run: |
+          version=$(jq -r .version custom_components/ha_kiosk/manifest.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version: $version"
+
+      - name: Create release if missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Release v$VERSION already exists"
+            exit 0
+          fi
+          cp custom_components/ha_kiosk/apk/ha-kiosk.apk "ha-kiosk-$VERSION.apk"
+          gh release create "v$VERSION" "ha-kiosk-$VERSION.apk" \
+            --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
