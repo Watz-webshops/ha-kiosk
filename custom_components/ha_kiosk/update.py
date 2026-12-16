@@ -37,12 +37,15 @@ class AppUpdate(KioskEntity, UpdateEntity):
 
     @property
     def in_progress(self):
-        return self._status in ("downloading", "installing", "waiting_for_user")
+        return self.device.update_busy
 
     @property
     def release_summary(self):
         status = self._status
         text = STATUS_TEXT.get(status)
+        if self.device.update_stuck:
+            text = ("Geen reactie van de tablet (bleef op '" + (text or status) + "'). Kijk of de tablet om een "
+                    "bevestiging vraagt, of herstart de app op de tablet en druk opnieuw op Installeren.")
         if text is None and status.startswith("failed: "):
             text = "Mislukt: " + status[8:]
         if self.st.get("install_allowed") is False:

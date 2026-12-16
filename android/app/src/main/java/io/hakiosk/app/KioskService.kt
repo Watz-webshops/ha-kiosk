@@ -113,6 +113,7 @@ class KioskService : LifecycleService(), SensorEventListener {
         lifecycleScope.launch { Bus.replies.collect { ha.send(Protocol.reply(it)) } }
         // Hourly update check (installs only when the integration offers a newer version).
         lifecycleScope.launch { reopenWatchdog() }
+        lifecycleScope.launch { updateTimeout() }
         lifecycleScope.launch { while (true) { delay(3_600_000); if (prefs.autoUpdate) runCatching { Updater.installIfNewer(this@KioskService, prefs) } } }
 
         startMotion()
@@ -156,6 +157,26 @@ class KioskService : LifecycleService(), SensorEventListener {
     }
 
     private var lastReopen = 0L
+
+    /** An update that stays busy (no answer from Android, confirmation never shown or ignored)
+     *  is marked failed after 10 minutes, so HA can offer or push it again. */
+    private suspend fun updateTimeout() {
+        var busySince: Long? = null
+        while (true) {
+            delay(5_000)
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (Bus.updateStatus.value !in listOf("downloading", "installing", "waiting_for_user")) {
+                busySince = null
+            } else if (busySince == null) {
+                busySince = now
+            } else if (now - busySince > 600_000) {
+                Log.w(TAG, "update stuck on ${Bus.updateStatus.value}; giving up")
+                Bus.pendingInstall.value = null
+                Bus.updateStatus.value = "failed: geen reactie van Android na 10 minuten (bevestiging niet gegeven?)"
+                busySince = null
+            }
+        }
+    }
 
     override fun onDestroy() {
         ha.stop()

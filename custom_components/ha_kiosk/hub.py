@@ -48,6 +48,10 @@ def read_apk_info() -> dict[str, Any] | None:
 
 
 AUTO_UPDATE_INTERVAL = 3600  # seconds between automatic update attempts per tablet
+# An app update that reports "busy" this long without finishing counts as stuck: HA stops
+# showing it as running and may try again (older apps never leave e.g. waiting_for_user).
+UPDATE_STUCK_AFTER = 600
+UPDATE_BUSY = ("downloading", "installing", "waiting_for_user")
 
 
 @dataclass
@@ -66,6 +70,24 @@ class KioskDevice:
     options: dict[str, Any] = field(default_factory=lambda: {"charger_entity": "", "charge_min": 20, "charge_max": 80})
     # When HA last pushed an app update to this tablet (monotonic seconds).
     last_auto_update: float = -1e9
+    # Since when the tablet reports an update as busy (monotonic seconds), else None.
+    update_busy_since: float | None = None
+
+    def track_update_status(self) -> None:
+        if self.state.get("update_status") in UPDATE_BUSY:
+            if self.update_busy_since is None:
+                self.update_busy_since = time.monotonic()
+        else:
+            self.update_busy_since = None
+
+    @property
+    def update_busy(self) -> bool:
+        """An app update is running on the tablet (and not stuck)."""
+        return self.update_busy_since is not None and time.monotonic() - self.update_busy_since < UPDATE_STUCK_AFTER
+
+    @property
+    def update_stuck(self) -> bool:
+        return self.update_busy_since is not None and not self.update_busy
 
     @property
     def signal(self) -> str:
@@ -189,7 +211,7 @@ class KioskHub:
             return
         if dev.settings.get("auto_update", True) is False:
             return
-        if dev.state.get("update_status") in ("downloading", "installing", "waiting_for_user"):
+        if dev.update_busy:
             return
         now = time.monotonic()
         if now - dev.last_auto_update < AUTO_UPDATE_INTERVAL:
@@ -321,6 +343,7 @@ class KioskHub:
                 elif data.get("type") == "state" and isinstance(data.get("data"), dict):
                     old_version = dev.state.get("app_version")
                     dev.state.update(data["data"])
+                    dev.track_update_status()
                     if dev.state.get("app_version") != old_version:
                         self.async_save()
                     dev.notify()
