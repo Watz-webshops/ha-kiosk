@@ -17,6 +17,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             SettingSwitch(d, "motion_enabled", "mdi:motion-sensor"),
             SettingSwitch(d, "kiosk_lock", "mdi:lock"),
             SettingSwitch(d, "maintenance", "mdi:wrench"),
+            AutoUpdateSwitch(d, "auto_update", "mdi:update"),
             DeviceChargeLimitSwitch(d, "device_charge_limit"),
         ],
     )
@@ -114,3 +115,11 @@ class DeviceChargeLimitSwitch(KioskEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs):
         await self.device.async_set_config(device_charge_limit="off")
+
+
+class AutoUpdateSwitch(SettingSwitch):
+    """HA installs a newer app on the tablet by itself (default on; also for older apps)."""
+
+    @property
+    def is_on(self):
+        return self.cfg.get("auto_update", True)

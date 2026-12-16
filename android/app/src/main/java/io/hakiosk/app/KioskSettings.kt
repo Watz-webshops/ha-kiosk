@@ -20,6 +20,7 @@ data class KioskSettings(
     val chargeLimitOff: String = "",
     val layoutWidth: Int = 0,
     val zoom: Int = 100,
+    val autoUpdate: Boolean = true,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("dashboard_path", dashboardPath)
@@ -37,6 +38,7 @@ data class KioskSettings(
         .put("charge_limit_off", chargeLimitOff)
         .put("layout_width", layoutWidth)
         .put("zoom", zoom)
+        .put("auto_update", autoUpdate)
 
     /** Apply the keys present in [json]; unknown or invalid values are ignored. */
     fun merge(json: JSONObject): KioskSettings {
@@ -67,6 +69,7 @@ data class KioskSettings(
             chargeLimitOn = value("charge_limit_on", chargeLimitOn),
             chargeLimitOff = value("charge_limit_off", chargeLimitOff),
             zoom = int("zoom", zoom, 50, 150),
+            autoUpdate = bool("auto_update", autoUpdate),
             layoutWidth = if (json.has("layout_width")) clampLayoutWidth(json.optInt("layout_width", layoutWidth)) else layoutWidth,
         )
     }
@@ -80,7 +83,7 @@ data class KioskSettings(
         fun from(p: Prefs) = KioskSettings(
             p.dashboardPath, p.screenTimeoutSec, p.motionEnabled, p.motionSensitivity, p.kioskLock,
             p.screensaverTimeoutSec, p.screensaverBrightness, p.orientation, p.maintenance,
-            p.chargeLimit, p.chargeLimitKey, p.chargeLimitOn, p.chargeLimitOff, p.layoutWidth, p.zoom,
+            p.chargeLimit, p.chargeLimitKey, p.chargeLimitOn, p.chargeLimitOff, p.layoutWidth, p.zoom, p.autoUpdate,
         )
 
         /** A new PIN from HA: 4-8 digits, else null. */
@@ -105,4 +108,5 @@ fun Prefs.save(s: KioskSettings) {
     chargeLimitOff = s.chargeLimitOff
     layoutWidth = s.layoutWidth
     zoom = s.zoom
+    autoUpdate = s.autoUpdate
 }

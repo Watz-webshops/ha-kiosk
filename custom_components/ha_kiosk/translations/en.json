@@ -82,6 +82,9 @@
       },
       "device_secure": {
         "name": "Device lock screen with PIN"
+      },
+      "silent_update": {
+        "name": "Silent update possible"
       }
     },
     "switch": {
@@ -102,6 +105,9 @@
       },
       "device_charge_limit": {
         "name": "Device charge limit"
+      },
+      "auto_update": {
+        "name": "Automatic update"
       }
     },
     "number": {

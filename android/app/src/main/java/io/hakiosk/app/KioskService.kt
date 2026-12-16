@@ -114,7 +114,7 @@ class KioskService : LifecycleService(), SensorEventListener {
         lifecycleScope.launch { while (true) { scanCharge(); delay(600_000) } }
         lifecycleScope.launch { Bus.replies.collect { ha.send(Protocol.reply(it)) } }
         // Hourly update check (installs only when the integration offers a newer version).
-        lifecycleScope.launch { while (true) { delay(3_600_000); runCatching { Updater.installIfNewer(this@KioskService, prefs) } } }
+        lifecycleScope.launch { while (true) { delay(3_600_000); if (prefs.autoUpdate) runCatching { Updater.installIfNewer(this@KioskService, prefs) } } }
 
         startMotion()
     }
@@ -252,6 +252,9 @@ class KioskService : LifecycleService(), SensorEventListener {
             "charge_limit" to chargeLimitState(),
             "update_status" to Bus.updateStatus.value,
             "install_allowed" to Updater.installAllowed(this),
+            "silent_update" to (Updater.silentUpdateBlocker(this) == null),
+            "silent_update_reason" to Updater.silentUpdateBlocker(this),
+            "installer" to Updater.installer(this),
         )
         extra.putAll(runCatching { systemInfo() }.getOrDefault(emptyMap()))
         ha.send(

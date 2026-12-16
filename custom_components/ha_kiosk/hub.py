@@ -47,6 +47,9 @@ def read_apk_info() -> dict[str, Any] | None:
     return info
 
 
+AUTO_UPDATE_INTERVAL = 3600  # seconds between automatic update attempts per tablet
+
+
 @dataclass
 class KioskDevice:
     """One paired tablet."""
@@ -61,6 +64,8 @@ class KioskDevice:
     pending: dict[str, asyncio.Future] = field(default_factory=dict)
     # Kept in HA, not on the tablet: smart plug that powers the charger, and the limits.
     options: dict[str, Any] = field(default_factory=lambda: {"charger_entity": "", "charge_min": 20, "charge_max": 80})
+    # When HA last pushed an app update to this tablet (monotonic seconds).
+    last_auto_update: float = -1e9
 
     @property
     def signal(self) -> str:
@@ -141,6 +146,7 @@ class KioskHub:
         self._pairing: dict[str, dict[str, float]] = {}
 
     async def async_load(self) -> None:
+        self.apk_info = await self.hass.async_add_executor_job(read_apk_info)
         data = await self._store.async_load() or {}
         for item in data.get("devices", []):
             dev = KioskDevice(
@@ -171,6 +177,26 @@ class KioskHub:
         expires = now + ttl
         self._pairing[code] = {"expires": expires, "attempts": 0}
         return code, expires
+
+    async def async_auto_update(self, dev: KioskDevice) -> None:
+        """HA leads: a tablet running an older app than the one bundled here gets the update.
+
+        Sent when the tablet connects or reports its state, at most once an hour per tablet, and
+        not while an install is in progress. Off per tablet with the setting auto_update."""
+        apk = getattr(self, "apk_info", None)
+        code = dev.state.get("version_code")
+        if not apk or not isinstance(code, int) or code >= int(apk.get("version_code", 0)):
+            return
+        if dev.settings.get("auto_update", True) is False:
+            return
+        if dev.state.get("update_status") in ("downloading", "installing", "waiting_for_user"):
+            return
+        now = time.monotonic()
+        if now - dev.last_auto_update < AUTO_UPDATE_INTERVAL:
+            return
+        dev.last_auto_update = now
+        _LOGGER.info("Updating app on %s: %s -> %s", dev.name, dev.state.get("app_version"), apk.get("version_name"))
+        await dev.async_send_command("install_update")
 
     @callback
     def async_pair(self, code: str, device_id: str, name: str, model: str) -> str | None:
@@ -299,6 +325,7 @@ class KioskHub:
                         self.async_save()
                     dev.notify()
                     await self.async_control_charger(dev)
+                    await self.async_auto_update(dev)
         finally:
             if dev.ws is ws:
                 dev.ws = None

@@ -28,6 +28,10 @@ class AppUpdate(KioskEntity, UpdateEntity):
         return self.st.get("app_version")
 
     @property
+    def auto_update(self) -> bool:
+        return self.device.settings.get("auto_update", True) is not False
+
+    @property
     def _status(self) -> str:
         return self.st.get("update_status") or ""
 

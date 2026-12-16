@@ -22,6 +22,21 @@ object Updater {
     /** Device owner installs silently; otherwise "Install unknown apps" must be allowed for this app. */
     fun installAllowed(ctx: Context) = Kiosk.isDeviceOwner(ctx) || ctx.packageManager.canRequestPackageInstalls()
 
+    /** Package that installed this app ("installer of record"), if Android tells. */
+    fun installer(ctx: Context): String? = runCatching {
+        if (Build.VERSION.SDK_INT >= 30) ctx.packageManager.getInstallSourceInfo(ctx.packageName).installingPackageName
+        else @Suppress("DEPRECATION") ctx.packageManager.getInstallerPackageName(ctx.packageName)
+    }.getOrNull()
+
+    /** Null when updates install without asking, else why Android will ask once on the tablet. */
+    fun silentUpdateBlocker(ctx: Context): String? = when {
+        Kiosk.isDeviceOwner(ctx) -> null
+        Build.VERSION.SDK_INT < 31 -> "Android ${Build.VERSION.RELEASE} vraagt altijd een bevestiging (stil kan vanaf Android 12 of als device owner)"
+        !ctx.packageManager.canRequestPackageInstalls() -> "'Onbekende apps installeren' staat uit voor HA Kiosk"
+        installer(ctx) != ctx.packageName -> "nog één bevestiging nodig: de huidige versie is geïnstalleerd via ${installer(ctx) ?: "een andere app"}; daarna gaat het stil"
+        else -> null
+    }
+
     data class Available(val versionCode: Int, val versionName: String, val sha256: String, val path: String)
 
     suspend fun check(prefs: Prefs): Available? = withContext(Dispatchers.IO) {
@@ -60,6 +75,8 @@ object Updater {
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(ctx.packageName)
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            // Android 14+: keep this app the owner of its updates, so later ones stay silent.
+            if (Build.VERSION.SDK_INT >= 34) setRequestUpdateOwnership(true)
         }
         val sessionId = installer.createSession(params)
         installer.openSession(sessionId).use { session ->

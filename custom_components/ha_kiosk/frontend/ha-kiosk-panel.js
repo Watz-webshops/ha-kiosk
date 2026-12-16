@@ -207,9 +207,9 @@ class HaKioskPanel extends HTMLElement {
       <label class="field"><span>${label}</span>
         <span><input type="number" data-dev="${id}" data-key="${key}" min="${min}" max="${max}" value="${this._esc(c[key] ?? st[key] ?? "")}"> ${unit}</span>
         ${hint ? `<small>${hint}</small>` : ""}</label>`;
-    const sw = (key, label, hint = "") => `
+    const sw = (key, label, hint = "", dflt = false) => `
       <label class="field toggle"><span>${label}</span>
-        <input type="checkbox" data-dev="${id}" data-key="${key}" ${c[key] ? "checked" : ""}>
+        <input type="checkbox" data-dev="${id}" data-key="${key}" ${(c[key] ?? dflt) ? "checked" : ""}>
         ${hint ? `<small>${hint}</small>` : ""}</label>`;
     const orient = [["auto", "Automatisch"], ["portrait", "Staand"], ["landscape", "Liggend"],
       ["reverse_portrait", "Staand (omgekeerd)"], ["reverse_landscape", "Liggend (omgekeerd)"]]
@@ -253,6 +253,8 @@ class HaKioskPanel extends HTMLElement {
             <p class="sub">Wakker door: ${this._esc(st.wake_reason || "–")} ·
               Automatisch opstarten: ${st.autostart_ok ? "✅ in orde" : "❌ niet in orde"}
               (boven andere apps ${yes(autostart.overlay)}, batterij ${yes(autostart.battery_optimization_ignored)}, startscherm ${yes(autostart.home_app)})</p>
+            ${sw("auto_update", "Automatisch bijwerken", "HA leidend: een nieuwere app in HA wordt vanzelf op deze tablet gezet", true)}
+            <p class="sub">Stil bijwerken: ${st.silent_update ? "✅ ja, zonder vraag op de tablet" : "❌ nee, de tablet vraagt één bevestiging" + (st.silent_update_reason ? " (" + this._esc(st.silent_update_reason) + ")" : "")}</p>
             ${st.update_status ? `<p class="sub">App-update: ${this._esc(st.update_status)}</p>` : ""}
             ${st.install_allowed === false ? `<p class="warn">Updates vanuit HA: sta op de tablet <i>Onbekende apps installeren</i> toe voor HA Kiosk (controlelijst in de app).</p>` : ""}
             ${autostart.device_secure ? `<p class="warn">Dit toestel heeft een pincode/vingerafdruk-vergrendeling. Android vraagt die telkens het scherm echt uitgaat (aan/uit-knop, of als de kiosk niet vooraan staat), en geen app kan dat overslaan. Zet ze uit (Schermvergrendeling: Geen of Vegen) voor een kiosk.</p>` : ""}

@@ -108,4 +108,10 @@ class KioskSettingsTest {
         assertEquals(80, base.merge(JSONObject().put("zoom", 80)).toJson().getInt("zoom"))
         assertTrue(layoutScript(1280, "0.6250").contains("width=1280, initial-scale=0.6250"))
     }
+
+    @Test fun autoUpdateDefaultsOn() {
+        assertEquals(true, base.autoUpdate)
+        assertEquals(false, base.merge(JSONObject().put("auto_update", false)).autoUpdate)
+        assertEquals(true, base.toJson().getBoolean("auto_update"))
+    }
 }

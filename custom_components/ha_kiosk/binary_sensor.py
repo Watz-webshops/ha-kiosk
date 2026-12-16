@@ -21,6 +21,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             StateBinarySensor(d, "lock_task", None, category=DIAG, icon="mdi:lock"),
             AutostartSensor(d, "autostart", BinarySensorDeviceClass.PROBLEM, category=DIAG),
             StateBinarySensor(d, "device_secure", BinarySensorDeviceClass.PROBLEM, category=DIAG, icon="mdi:cellphone-lock"),
+            SilentUpdateSensor(d, "silent_update", None, category=DIAG, icon="mdi:update"),
         ],
     )
 
@@ -51,3 +52,12 @@ class AutostartSensor(StateBinarySensor):
     def extra_state_attributes(self):
         status = self.st.get("autostart")
         return status if isinstance(status, dict) else None
+
+
+class SilentUpdateSensor(StateBinarySensor):
+    """On when the tablet installs app updates without asking (device owner, or Android 12+ and
+    the app installed its previous version itself)."""
+
+    @property
+    def extra_state_attributes(self):
+        return {"installer": self.st.get("installer"), "reason": self.st.get("silent_update_reason")}

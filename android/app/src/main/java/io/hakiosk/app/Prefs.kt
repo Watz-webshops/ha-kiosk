@@ -90,6 +90,11 @@ class Prefs(context: Context) {
         get() = p.getBoolean("maintenance", false)
         set(v) = p.edit().putBoolean("maintenance", v).apply()
 
+    /** HA leads: install a newer app from HA by itself. */
+    var autoUpdate: Boolean
+        get() = p.getBoolean("auto_update", true)
+        set(v) = p.edit().putBoolean("auto_update", v).apply()
+
     /** Dashboard zoom in %, 50-150; 100 = normal. */
     var zoom: Int
         get() = p.getInt("zoom", 100)

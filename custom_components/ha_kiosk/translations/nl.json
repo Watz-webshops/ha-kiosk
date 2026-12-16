@@ -82,6 +82,9 @@
       },
       "device_secure": {
         "name": "Toestel-vergrendeling met code"
+      },
+      "silent_update": {
+        "name": "Stil bijwerken mogelijk"
       }
     },
     "switch": {
@@ -102,6 +105,9 @@
       },
       "device_charge_limit": {
         "name": "Laadbegrenzing toestel"
+      },
+      "auto_update": {
+        "name": "Automatisch bijwerken"
       }
     },
     "number": {
