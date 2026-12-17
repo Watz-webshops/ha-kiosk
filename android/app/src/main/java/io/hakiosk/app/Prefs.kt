@@ -123,6 +123,11 @@ class Prefs(context: Context) {
         get() = p.getInt("layout_width", 0)
         set(v) = p.edit().putInt("layout_width", KioskSettings.clampLayoutWidth(v)).apply()
 
+    /** The first-start question "allow automatic updates?" was shown. */
+    var autoUpdateAsked: Boolean
+        get() = p.getBoolean("auto_update_asked", false)
+        set(v) = p.edit().putBoolean("auto_update_asked", v).apply()
+
     var startupCheckDone: Boolean
         get() = p.getBoolean("startup_check_done", false)
         set(v) = p.edit().putBoolean("startup_check_done", v).apply()

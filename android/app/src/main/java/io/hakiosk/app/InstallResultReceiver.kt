@@ -28,7 +28,7 @@ class InstallResultReceiver : BroadcastReceiver() {
                 Bus.ui.tryEmit(UiCommand.ScreenOn)
                 Launcher.bringToFront(context)
                 // Also a notification, so it can be confirmed when the kiosk is not in front.
-                Launcher.notifyUpdateConfirm(context, confirm)
+                if (!Foreground.visible) Launcher.notifyUpdateConfirm(context, confirm)
                 return
             }
             PackageInstaller.STATUS_SUCCESS -> Bus.updateStatus.value = "installed"

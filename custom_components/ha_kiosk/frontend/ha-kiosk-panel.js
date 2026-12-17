@@ -225,7 +225,8 @@ class HaKioskPanel extends HTMLElement {
             ${sw("maintenance", "Onderhoudsmodus", "Tijdelijk ontgrendeld, geen timers")}
             <label class="field"><span>Nieuwe pincode</span>
               <input type="password" inputmode="numeric" data-dev="${id}" data-key="pin" placeholder="4-8 cijfers" autocomplete="new-password">
-              <small>Voor het menu op de tablet (5× tikken in een hoek)</small></label>
+              <small>Voor het menu op de tablet (5× tikken in een hoek).
+                ${st.pin_custom === true ? "✅ Eigen pincode ingesteld." : st.pin_custom === false ? "⚠️ Nog de standaardpincode 1234: stel een eigen pincode in." : "Of er een pincode is ingesteld, toont de tablet vanaf app 1.6.2."}</small></label>
             <p class="sub">Wakker door: ${this._esc(st.wake_reason || "–")} ·
               Automatisch opstarten: ${st.autostart_ok ? "✅ in orde" : "❌ niet in orde"}
               (boven andere apps ${yes(autostart.overlay)}, batterij ${yes(autostart.battery_optimization_ignored)}, startscherm ${yes(autostart.home_app)})</p>

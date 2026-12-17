@@ -51,12 +51,15 @@ object Launcher {
         notifyToOpen(ctx, intent)
     }
 
-    /** "Tap to confirm the update": opens Android's install confirmation directly. */
-    fun notifyUpdateConfirm(ctx: Context, confirm: Intent) {
+    /** "Tap to install the update": opens the kiosk, which shows Android's confirmation (one
+     *  path only, so the same install is never confirmed twice). */
+    fun notifyUpdateConfirm(ctx: Context, @Suppress("UNUSED_PARAMETER") confirm: Intent) {
+        val open = Intent(ctx, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
-        val pi = PendingIntent.getActivity(ctx, 3, confirm, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val pi = PendingIntent.getActivity(ctx, 3, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = Notification.Builder(ctx, App.CHANNEL_LAUNCH)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("HA Kiosk-update")

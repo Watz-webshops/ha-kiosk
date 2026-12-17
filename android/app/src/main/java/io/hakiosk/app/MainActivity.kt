@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var date: TextView
     private lateinit var banner: TextView
     private lateinit var maintenanceBadge: TextView
-    private var confirmShownAt = 0L
+    private var shownConfirm: Intent? = null
 
     private var screenOn = true
     private var screensaverOn = false
@@ -145,12 +145,13 @@ class MainActivity : ComponentActivity() {
         // first, else Android blocks the dialog; onResume pins again afterwards.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                // Kept until Android reports the result: shown again each time the kiosk comes
-                // back to the front (e.g. the dialog was closed with Home or the screen went off).
+                // Each confirmation is shown once. It is shown again only when HA asks for the
+                // update again (a new Intent object); showing one twice could confirm the same
+                // install twice ("Session files in use").
                 Bus.pendingInstall.filterNotNull().collect { confirm ->
-                    val now = android.os.SystemClock.elapsedRealtime()
-                    if (now - confirmShownAt < 60_000) return@collect
-                    confirmShownAt = now
+                    if (confirm === shownConfirm) return@collect
+                    shownConfirm = confirm
+                    Launcher.cancelUpdateConfirm(this@MainActivity)
                     setScreen(true)
                     if (isInLockTask()) runCatching { stopLockTask() }
                     runCatching { startActivity(confirm) }.onFailure { Bus.updateStatus.value = "failed: ${it.message}" }

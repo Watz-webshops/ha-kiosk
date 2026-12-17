@@ -61,10 +61,30 @@ object Updater {
     }
 
     /** Returns a human-readable result. Installs silently as device owner, else Android asks once. */
-    suspend fun installIfNewer(ctx: Context, prefs: Prefs, force: Boolean = false): Result = withContext(Dispatchers.IO) {
+    private val running = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** One at a time: a second request (HA's automatic update and the button together) waits for
+     *  nothing and reports that an update is already running. */
+    suspend fun installIfNewer(ctx: Context, prefs: Prefs, force: Boolean = false): Result {
+        if (!running.compareAndSet(false, true)) return Result(true, "Update is al bezig")
+        return try { installOnce(ctx, prefs, force) } finally { running.set(false) }
+    }
+
+    private suspend fun installOnce(ctx: Context, prefs: Prefs, force: Boolean): Result = withContext(Dispatchers.IO) {
         fun fail(msg: String) = Result(false, msg)
         val available = check(prefs) ?: return@withContext fail("Geen update-informatie van Home Assistant")
         if (!force && available.versionCode <= BuildConfig.VERSION_CODE) return@withContext Result(true, "Al de nieuwste versie")
+        // An install is already waiting for confirmation: show that one again instead of starting a
+        // second session (two sessions for the same app fail with "Session files in use").
+        Bus.pendingInstall.value?.let {
+            Bus.pendingInstall.value = Intent(it)
+            Bus.ui.tryEmit(UiCommand.ScreenOn)
+            Launcher.bringToFront(ctx)
+            return@withContext Result(true, "Er wacht al een update: bevestig ze op de tablet")
+        }
+        if (Bus.updateStatus.value in listOf("downloading", "installing")) {
+            return@withContext Result(true, "Update is al bezig")
+        }
         if (!installAllowed(ctx)) {
             return@withContext fail("Sta op de tablet 'Onbekende apps installeren' toe voor HA Kiosk (zie de controlelijst)")
         }
@@ -80,6 +100,8 @@ object Updater {
         }
 
         val installer = ctx.packageManager.packageInstaller
+        // Leftover sessions of earlier attempts (dialog never answered) would block this one.
+        installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(ctx.packageName)
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)

@@ -19,6 +19,29 @@ class StartupCheckActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
         render()
+        askAutoUpdateOnce()
+    }
+
+    /** First start: ask straight away to allow automatic updates from Home Assistant. */
+    private fun askAutoUpdateOnce() {
+        val prefs = Prefs(this)
+        if (prefs.autoUpdateAsked || Updater.installAllowed(this)) return
+        prefs.autoUpdateAsked = true
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Automatisch bijwerken toestaan?")
+            .setMessage(
+                "Dan zet Home Assistant nieuwe versies van HA Kiosk vanzelf op deze tablet. " +
+                    "Android vraagt hiervoor één keer de toestemming 'Onbekende apps installeren' voor HA Kiosk: " +
+                    "zet ze aan en tik op Terug."
+            )
+            .setPositiveButton("Toestaan") { _, _ -> openUnknownSources() }
+            .setNegativeButton("Later", null)
+            .show()
+    }
+
+    private fun openUnknownSources() {
+        Foreground.pauseReopen()
+        startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
     }
 
     @SuppressLint("BatteryLife")
@@ -44,9 +67,9 @@ class StartupCheckActivity : ComponentActivity() {
         ) { Foreground.pauseReopen(); startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
 
         row(
-            Updater.installAllowed(this), "Onbekende apps installeren",
-            "Nodig om updates vanuit Home Assistant te installeren.", "Toestaan",
-        ) { Foreground.pauseReopen(); startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }
+            Updater.installAllowed(this), "Automatisch bijwerken (onbekende apps installeren)",
+            "Zodat Home Assistant nieuwe versies vanzelf op deze tablet zet.", "Toestaan",
+        ) { openUnknownSources() }
 
         row(
             Launcher.isDefaultHome(this), "Startscherm (optioneel)",
