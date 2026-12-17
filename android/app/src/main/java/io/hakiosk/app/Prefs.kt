@@ -103,6 +103,12 @@ class Prefs(context: Context) {
         get() = p.getBoolean("auto_update", true)
         set(v) = p.edit().putBoolean("auto_update", v).apply()
 
+    /** Kiosk lock pins the screen (Android asks "App is pinned" each time without device owner).
+     *  Off: no pinning; the app stays full screen and reopens itself within seconds instead. */
+    var pinScreen: Boolean
+        get() = p.getBoolean("pin_screen", true)
+        set(v) = p.edit().putBoolean("pin_screen", v).apply()
+
     /** Sign the dashboard in through HA (user "HA Kiosk") instead of a login screen. */
     var autoLogin: Boolean
         get() = p.getBoolean("auto_login", true)

@@ -501,10 +501,15 @@ class MainActivity : ComponentActivity() {
         getSystemService(ActivityManager::class.java).lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
 
     private fun applyKioskLock() {
-        if (prefs.kioskLock && !prefs.maintenance && !isInLockTask()) {
+        val pin = prefs.kioskLock && prefs.pinScreen && !prefs.maintenance
+        // Not while an app update waits or installs: the app restarts right after, and pinning
+        // now would only show Android's "App is pinned" question once more.
+        val updating = Bus.pendingInstall.value != null ||
+            Bus.updateStatus.value in listOf("downloading", "installing", "waiting_for_user")
+        if (pin && !updating && !isInLockTask()) {
             // As device owner this locks silently; otherwise Android asks to pin the screen.
             runCatching { startLockTask() }
-        } else if ((!prefs.kioskLock || prefs.maintenance) && isInLockTask()) {
+        } else if (!pin && isInLockTask()) {
             runCatching { stopLockTask() }
         }
     }

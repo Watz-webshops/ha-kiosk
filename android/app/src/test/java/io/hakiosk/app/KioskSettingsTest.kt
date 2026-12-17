@@ -92,4 +92,9 @@ class KioskSettingsTest {
         assertEquals(0, base.merge(JSONObject().put("reopen_after", -3)).reopenAfterSec)
         assertEquals(30, base.merge(JSONObject().put("reopen_after", 30)).reopenAfterSec)
     }
+
+    @Test fun pinScreenDefaultsOnAndMerges() {
+        assertTrue(base.pinScreen)
+        assertEquals(false, base.merge(JSONObject().put("pin_screen", false)).pinScreen)
+    }
 }

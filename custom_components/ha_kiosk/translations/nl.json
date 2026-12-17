@@ -102,6 +102,9 @@
       },
       "auto_login": {
         "name": "Automatisch aanmelden"
+      },
+      "pin_screen": {
+        "name": "Scherm vastpinnen"
       }
     },
     "number": {

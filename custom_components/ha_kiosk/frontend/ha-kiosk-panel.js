@@ -221,6 +221,7 @@ class HaKioskPanel extends HTMLElement {
             ${sw("motion_enabled", "Bewegingsdetectie (camera)", "Scherm aan bij beweging")}
             ${num("motion_sensitivity", "Gevoeligheid", 1, 10, "(1-10)")}
             ${sw("kiosk_lock", "Kioskvergrendeling", "App kan niet verlaten worden")}
+            ${sw("pin_screen", "Scherm vastpinnen", "Aan: Android pint de app vast (zonder device owner vraagt Android dan 'App is vastgezet' na elke update of herstart). Uit: geen vastpinnen en geen vraag; verlaat iemand de app, dan opent ze zichzelf binnen 2 s opnieuw. Nodig: app 1.6.3", true)}
             ${num("reopen_after", "Heropenen na sluiten", 0, 3600, "s", "Staat de app zoveel seconden niet vooraan (gesloten, andere app geopend), dan opent ze zichzelf opnieuw. 0 = uit. Niet in onderhoudsmodus.")}
             ${sw("maintenance", "Onderhoudsmodus", "Tijdelijk ontgrendeld, geen timers")}
             <label class="field"><span>Nieuwe pincode</span>

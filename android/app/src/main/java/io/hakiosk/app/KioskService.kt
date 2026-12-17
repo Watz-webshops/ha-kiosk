@@ -145,10 +145,10 @@ class KioskService : LifecycleService(), SensorEventListener {
             val watching = prefs.paired && !prefs.maintenance && !Foreground.visible && !Foreground.reopenPaused &&
                 getSystemService(android.os.PowerManager::class.java).isInteractive &&
                 Bus.pendingInstall.value == null && status !in listOf("downloading", "installing", "waiting_for_user")
-            val (since, reopen) = Foreground.tick(android.os.SystemClock.elapsedRealtime(), awaySince, prefs.reopenAfterSec, watching)
+            val (since, reopen) = Foreground.tick(android.os.SystemClock.elapsedRealtime(), awaySince, reopenDelaySec(), watching)
             awaySince = since
             if (reopen) {
-                Log.i("KioskService", "reopening the kiosk after ${prefs.reopenAfterSec} s in the background")
+                Log.i("KioskService", "reopening the kiosk after ${reopenDelaySec()} s in the background")
                 lastReopen = System.currentTimeMillis()
                 Launcher.bringToFront(this)
                 sendState()
@@ -157,6 +157,13 @@ class KioskService : LifecycleService(), SensorEventListener {
     }
 
     private var lastReopen = 0L
+
+    /** "Reopen after closing", or 2 s when the kiosk lock works without pinning the screen. */
+    private fun reopenDelaySec(): Int = when {
+        prefs.reopenAfterSec > 0 -> prefs.reopenAfterSec
+        prefs.kioskLock && !prefs.pinScreen && !prefs.maintenance -> 2
+        else -> 0
+    }
 
     /** An update that stays busy (no answer from Android, confirmation never shown or ignored)
      *  is marked failed after 10 minutes, so HA can offer or push it again. */

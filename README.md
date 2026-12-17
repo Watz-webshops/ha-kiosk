@@ -113,6 +113,8 @@ Heeft het toestel zelf een laadbegrenzing (bv. Samsung *Batterij beschermen*, Le
 
 ## Vergrendeling (zoals Fully's kiosk-modus)
 
+- **Zonder vastpinnen** (vanaf 1.6.3): zet bij de tablet *Scherm vastpinnen* uit (`switch.<tablet>_pin_screen`). Dan vraagt Android nooit "App is vastgezet". De app blijft schermvullend, de terugknop verlaat ze niet, en verlaat iemand ze toch, dan opent ze zichzelf binnen 2 seconden opnieuw. Nodig: *Weergeven boven andere apps* (controlelijst); stel de app best ook in als startscherm.
+
 - **Zonder extra stappen**: zet in de instellingen *Kiosk vergrendelen* aan → Android vraagt het scherm vast te pinnen. Stel de app ook in als **startscherm** (knop in instellingen) zodat ze na een herstart terugkomt.
 - **Volledig dicht (aanbevolen voor wandtablets)**: maak de app *device owner*. Dat kan alleen op een tablet **zonder Google-account** (na fabrieksreset), eenmalig via een computer:
   ```bash

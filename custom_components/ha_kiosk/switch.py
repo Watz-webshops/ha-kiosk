@@ -16,6 +16,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             ScreensaverSwitch(d, "screensaver"),
             SettingSwitch(d, "motion_enabled", "mdi:motion-sensor"),
             SettingSwitch(d, "kiosk_lock", "mdi:lock"),
+            PinScreenSwitch(d, "pin_screen", "mdi:pin"),
             SettingSwitch(d, "maintenance", "mdi:wrench"),
             AutoUpdateSwitch(d, "auto_update", "mdi:update"),
             AutoLoginSwitch(d, "auto_login", "mdi:account-key"),
@@ -94,3 +95,12 @@ class AutoLoginSwitch(SettingSwitch):
     @property
     def is_on(self):
         return self.cfg.get("auto_login", True)
+
+
+class PinScreenSwitch(SettingSwitch):
+    """Kiosk lock pins the screen (default on). Off: no pinning and no "App is pinned" question;
+    the app reopens itself within 2 seconds instead."""
+
+    @property
+    def is_on(self):
+        return self.cfg.get("pin_screen", True)
