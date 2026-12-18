@@ -26,6 +26,7 @@ _HTTP_REGISTERED = f"{DOMAIN}_http_registered"
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hub = KioskHub(hass)
     await hub.async_load()
+    hub.running_version = await hass.async_add_executor_job(_manifest_version)
     hass.data[DOMAIN] = hub
 
     # Views and static paths cannot be unregistered, so register them once per run.
@@ -206,6 +207,10 @@ async def ws_info(
             "apk": apk,
             "qr_svg": qr,
             "device_url": _device_url(hass),
+            # Version running now vs. the files on disk: different after a HACS update until HA
+            # is restarted (the panel then asks for a restart).
+            "running_version": getattr(hub, "running_version", None),
+            "installed_version": await hass.async_add_executor_job(_manifest_version),
             "devices": [
                 {
                     "device_id": d.device_id,
@@ -477,3 +482,12 @@ async def ws_remove_device(
     if entry := reg.async_get_device(identifiers={(DOMAIN, msg["device_id"])}):
         reg.async_remove_device(entry.id)
     connection.send_result(msg["id"])
+
+
+def _manifest_version() -> str | None:
+    import json  # noqa: PLC0415
+
+    try:
+        return json.loads((Path(__file__).parent / "manifest.json").read_text())["version"]
+    except (OSError, ValueError, KeyError):
+        return None

@@ -361,6 +361,7 @@ class HaKioskPanel extends HTMLElement {
       </style>
       <h1>Kiosk-app</h1>
       ${this._error ? `<p class="err">${this._esc(this._error)}</p>` : ""}
+      ${info && (!info.running_version || info.running_version !== info.installed_version) ? `<p class="err">HA Kiosk ${this._esc(info.installed_version || "")} is geïnstalleerd, maar Home Assistant draait nog de vorige versie. Herstart Home Assistant volledig: Instellingen → Systeem → ⏻ → <b>Home Assistant herstarten</b> (niet "Snel herladen").</p>` : ""}
       <div class="card addr">
         <label for="addr"><b>Adres voor tablets</b></label>
         <input id="addr" type="text" value="${this._esc(this._deviceUrl)}" placeholder="http://192.168.1.10:8123">
