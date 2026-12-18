@@ -42,8 +42,11 @@ class SettingsActivity : ComponentActivity() {
             prefs.kioskLock = lock.isChecked
             prefs.screensaverTimeoutSec = saver.text.toString().toIntOrNull() ?: 0
             prefs.maintenance = maintenance.isChecked
-            prefs.zoom = zoom.text.toString().toIntOrNull() ?: 100
-            prefs.layoutWidth = layout.text.toString().toIntOrNull() ?: 0
+            val newZoom = zoom.text.toString().toIntOrNull() ?: 100
+            val newLayout = layout.text.toString().toIntOrNull() ?: 0
+            // A fixed width wins over zoom: a changed zoom switches it off, else the zoom has no effect.
+            prefs.layoutWidth = if (newZoom != prefs.zoom && newLayout == prefs.layoutWidth) 0 else newLayout
+            prefs.zoom = newZoom
             if (pin.text.length >= 4) prefs.pin = pin.text.toString()
             if (!lock.isChecked && isInLockTask()) runCatching { stopLockTask() }
             KioskService.start(this, restart = true)

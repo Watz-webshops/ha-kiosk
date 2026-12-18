@@ -76,11 +76,18 @@ class HaKioskPanel extends HTMLElement {
     } catch (e) {
       this._companions = [];
     }
+    this._applyPending();
     if (this._editing()) return;
     this._render();
   }
 
   async _setConfig(deviceId, settings) {
+    // Show the new value right away (the tablet confirms it a moment later); otherwise the
+    // control jumps back to the old value and it looks as if nothing was saved.
+    this._pending = this._pending || {};
+    this._pending[deviceId] = { ...((this._pending[deviceId] || {}).settings || {}), ...settings };
+    this._pending[deviceId] = { settings: this._pending[deviceId], until: Date.now() + 15000 };
+    this._applyPending();
     try {
       await this._hass.callWS({ type: "ha_kiosk/set_config", device_id: deviceId, settings });
       this._toast = "Opgeslagen";
@@ -89,6 +96,19 @@ class HaKioskPanel extends HTMLElement {
     }
     setTimeout(() => this._load(), 800);
     this._render();
+  }
+
+  /** Keep values just changed in the panel until the tablet reports them (or 15 s passed), so
+   *  a refresh in between does not show the old value. */
+  _applyPending() {
+    if (!this._pending || !this._info) return;
+    for (const d of this._info.devices || []) {
+      const p = this._pending[d.device_id];
+      if (!p) continue;
+      const confirmed = Object.entries(p.settings).every(([k, v]) => (d.settings || {})[k] === v);
+      if (confirmed || Date.now() > p.until) { delete this._pending[d.device_id]; continue; }
+      d.settings = { ...(d.settings || {}), ...p.settings };
+    }
   }
 
   async _invite(service) {
@@ -211,7 +231,7 @@ class HaKioskPanel extends HTMLElement {
               <span><input type="range" min="50" max="150" step="5" data-dev="${id}" data-key="zoom" value="${this._esc(c.zoom ?? 100)}"
                 oninput="this.nextElementSibling.textContent = this.value + ' %'"> <b>${this._esc(c.zoom ?? 100)} %</b></span>
               <small>Kleiner dan 100 %: uitzoomen, meer tegels zichtbaar. 100 % = normaal.</small></label>
-            ${num("layout_width", "Dashboardbreedte (uitzoomen)", 0, 3840, "px", "Of een vaste breedte (gaat voor op zoom): zelfde tegelindeling als op een scherm van deze breedte. 0 = uit.")}
+            ${num("layout_width", "Dashboardbreedte (uitzoomen)", 0, 3840, "px", "Of een vaste breedte (gaat voor op zoom): zelfde tegelindeling als op een scherm van deze breedte. 0 = uit. Een zoom kiezen zet dit weer op 0.")}
             <p><button class="secondary small" data-dev="${id}" data-pcwidth="1">Breedte van deze pc gebruiken</button></p>
             <label class="field"><span>Oriëntatie</span>
               <select data-dev="${id}" data-key="orientation">${orient}</select></label>
@@ -451,7 +471,10 @@ class HaKioskPanel extends HTMLElement {
         else if ((el.type === "number" || el.type === "range")) value = Number(el.value);
         else value = el.value.trim();
         if (key === "pin" && !/^[0-9]{4,8}$/.test(value)) { this._toast = "Pincode: 4 tot 8 cijfers"; this._render(); return; }
-        this._setConfig(el.dataset.dev, { [key]: value });
+        // Zoom only works without a fixed dashboard width (that one wins): choosing a zoom
+        // switches the fixed width off.
+        const extra = key === "zoom" ? { layout_width: 0 } : {};
+        this._setConfig(el.dataset.dev, { [key]: value, ...extra });
       }));
   }
 }
