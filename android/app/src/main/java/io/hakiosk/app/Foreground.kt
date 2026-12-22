@@ -39,4 +39,16 @@ object Foreground {
         val since = awaySince ?: return now to false
         return if (now - since >= reopenAfterSec * 1000L) now to true else since to false
     }
+
+    enum class Away { NONE, KEEP_AWAKE, BRING_BACK }
+
+    /** What to do while another screen covers the kiosk for [awayMs] (null = kiosk in front or
+     *  not watching): keep the screen awake, and after the kiosk's own screen timeout (at least
+     *  60 s, so there is time to answer a prompt) bring the kiosk back. Never during an update. */
+    fun awayAction(awayMs: Long?, screenTimeoutSec: Int, updating: Boolean): Away = when {
+        awayMs == null -> Away.NONE
+        updating || screenTimeoutSec <= 0 -> Away.KEEP_AWAKE
+        awayMs >= maxOf(screenTimeoutSec, 60) * 1000L -> Away.BRING_BACK
+        else -> Away.KEEP_AWAKE
+    }
 }

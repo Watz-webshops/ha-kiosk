@@ -113,6 +113,7 @@ class KioskService : LifecycleService(), SensorEventListener {
         lifecycleScope.launch { Bus.replies.collect { ha.send(Protocol.reply(it)) } }
         // Hourly update check (installs only when the integration offers a newer version).
         lifecycleScope.launch { reopenWatchdog() }
+        lifecycleScope.launch { awayGuard() }
         lifecycleScope.launch { updateTimeout() }
         lifecycleScope.launch { while (true) { delay(3_600_000); if (prefs.autoUpdate) runCatching { Updater.installIfNewer(this@KioskService, prefs) } } }
 
@@ -157,6 +158,45 @@ class KioskService : LifecycleService(), SensorEventListener {
     }
 
     private var lastReopen = 0L
+
+    /** Another app's screen in front of the kiosk (a Google sign-in confirmation, a dialog, an
+     *  alarm): the kiosk window no longer keeps the screen on, so Android's own screen timeout
+     *  would switch it off and lock the tablet with its PIN/fingerprint. While the kiosk is in
+     *  the background the service keeps the screen awake itself, and once the kiosk's own
+     *  "screen off after" time has passed it brings the kiosk back, which then shows its black
+     *  screen without locking. Not in maintenance mode or while the screen is already off. */
+    private suspend fun awayGuard() {
+        val pm = getSystemService(android.os.PowerManager::class.java)
+        @Suppress("DEPRECATION")
+        val lock = pm.newWakeLock(android.os.PowerManager.SCREEN_DIM_WAKE_LOCK, "hakiosk:away").apply { setReferenceCounted(false) }
+        var awaySince: Long? = null
+        try {
+            while (true) {
+                delay(1_000)
+                val now = android.os.SystemClock.elapsedRealtime()
+                val away = prefs.paired && !prefs.maintenance && !Foreground.visible && pm.isInteractive
+                awaySince = if (away) (awaySince ?: now) else null
+                when (Foreground.awayAction(awaySince?.let { now - it }, prefs.screenTimeoutSec, busy())) {
+                    Foreground.Away.NONE -> if (lock.isHeld) lock.release()
+                    Foreground.Away.KEEP_AWAKE -> lock.acquire(10_000)
+                    Foreground.Away.BRING_BACK -> {
+                        lock.acquire(10_000)
+                        if (!Foreground.reopenPaused) {
+                            Log.i("KioskService", "kiosk covered by another screen: bringing it back before the screen times out")
+                            lastReopen = System.currentTimeMillis()
+                            Launcher.bringToFront(this)
+                            awaySince = now
+                        }
+                    }
+                }
+            }
+        } finally {
+            if (lock.isHeld) lock.release()
+        }
+    }
+
+    private fun busy(): Boolean = Bus.pendingInstall.value != null ||
+        Bus.updateStatus.value in listOf("downloading", "installing", "waiting_for_user")
 
     /** "Reopen after closing", or 2 s when the kiosk lock works without pinning the screen. */
     private fun reopenDelaySec(): Int = when {
