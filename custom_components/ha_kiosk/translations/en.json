@@ -102,9 +102,6 @@
       },
       "auto_login": {
         "name": "Automatic sign-in"
-      },
-      "pin_screen": {
-        "name": "Pin screen"
       }
     },
     "number": {

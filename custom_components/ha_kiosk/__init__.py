@@ -66,9 +66,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-# Entities of the device charge-limit feature (1.2.0-1.4.0), removed because it needs a PC (adb).
+# Retired entities: the device charge limit (1.2.0-1.4.0, needs a PC/adb) and "pin screen".
 _RETIRED_KEYS = ("device_charge_limit", "charge_limit_status", "charge_limit_key", "charge_limit_on",
-                 "charge_limit_off", "scan_charge_settings")
+                 "charge_limit_off", "scan_charge_settings",
+                 "pin_screen")  # 1.6.8: the screen is pinned only as device owner (no "App is pinned")
 
 
 def _remove_retired_entities(hass: HomeAssistant, hub: KioskHub) -> None:

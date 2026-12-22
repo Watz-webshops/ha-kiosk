@@ -198,10 +198,10 @@ class KioskService : LifecycleService(), SensorEventListener {
     private fun busy(): Boolean = Bus.pendingInstall.value != null ||
         Bus.updateStatus.value in listOf("downloading", "installing", "waiting_for_user")
 
-    /** "Reopen after closing", or 2 s when the kiosk lock works without pinning the screen. */
+    /** "Reopen after closing", or 2 s for the kiosk lock (the screen is pinned only as device owner). */
     private fun reopenDelaySec(): Int = when {
         prefs.reopenAfterSec > 0 -> prefs.reopenAfterSec
-        prefs.kioskLock && !prefs.pinScreen && !prefs.maintenance -> 2
+        prefs.kioskLock && !prefs.maintenance && !Kiosk.isDeviceOwner(this) -> 2
         else -> 0
     }
 

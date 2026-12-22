@@ -240,11 +240,10 @@ class HaKioskPanel extends HTMLElement {
             <h3>Beweging &amp; vergrendeling</h3>
             ${sw("motion_enabled", "Bewegingsdetectie (camera)", "Scherm aan bij beweging")}
             ${num("motion_sensitivity", "Gevoeligheid", 1, 10, "(1-10)")}
-            ${sw("kiosk_lock", "Kioskvergrendeling", "App kan niet verlaten worden")}
-            ${sw("pin_screen", "Scherm vastpinnen", "Aan: Android pint de app vast (zonder device owner vraagt Android dan 'App is vastgezet' na elke update of herstart). Uit: geen vastpinnen en geen vraag; verlaat iemand de app, dan opent ze zichzelf binnen 2 s opnieuw. Nodig: app 1.6.3", true)}
+            ${sw("kiosk_lock", "Kioskvergrendeling", "App kan niet verlaten worden: ze opent zichzelf binnen 2 s opnieuw, zonder de melding 'App is vastgezet'")}
             ${num("reopen_after", "Heropenen na sluiten", 0, 3600, "s", "Staat de app zoveel seconden niet vooraan (gesloten, andere app geopend), dan opent ze zichzelf opnieuw. Niet in onderhoudsmodus. " +
-              (c.kiosk_lock && c.pin_screen === false
-                ? "<b>Kioskvergrendeling zonder vastpinnen staat aan: de app komt dan altijd terug, bij 0 na 2 s.</b> Wil je de app kunnen verlaten, zet dan Kioskvergrendeling uit (of tijdelijk Onderhoudsmodus aan)."
+              (c.kiosk_lock
+                ? "<b>Kioskvergrendeling staat aan: de app komt dan altijd terug, bij 0 na 2 s.</b> Wil je de app kunnen verlaten, zet dan Kioskvergrendeling uit (of tijdelijk Onderhoudsmodus aan)."
                 : "0 = uit."))}
             ${sw("maintenance", "Onderhoudsmodus", "Tijdelijk ontgrendeld, geen timers")}
             <label class="field"><span>Nieuwe pincode</span>
