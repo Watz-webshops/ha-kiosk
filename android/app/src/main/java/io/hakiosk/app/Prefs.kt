@@ -83,6 +83,16 @@ class Prefs(context: Context) {
         get() = p.getInt("screensaver_timeout", 0)
         set(v) = p.edit().putInt("screensaver_timeout", v.coerceAtLeast(0)).apply()
 
+    /** Seconds without touch or motion before the dashboard dims (it stays visible). 0 = off. */
+    var dimAfterSec: Int
+        get() = p.getInt("dim_after", 0)
+        set(v) = p.edit().putInt("dim_after", v.coerceAtLeast(0)).apply()
+
+    /** Brightness 0..100 while the dashboard is dimmed. */
+    var dimBrightness: Int
+        get() = p.getInt("dim_brightness", 20)
+        set(v) = p.edit().putInt("dim_brightness", v.coerceIn(0, 100)).apply()
+
     /** Brightness 0..100 while the screensaver shows. */
     var screensaverBrightness: Int
         get() = p.getInt("screensaver_brightness", 10)

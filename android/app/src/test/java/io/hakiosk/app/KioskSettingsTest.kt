@@ -97,4 +97,12 @@ class KioskSettingsTest {
         assertTrue(base.pinScreen)
         assertEquals(false, base.merge(JSONObject().put("pin_screen", false)).pinScreen)
     }
+
+    @Test fun dimSettingsMergeAndClamp() {
+        val s = KioskSettings("/lovelace/0", 0, false, 5, false)
+            .merge(org.json.JSONObject().put("dim_after", 60).put("dim_brightness", 150))
+        assertEquals(60, s.dimAfterSec)
+        assertEquals(100, s.dimBrightness)
+        assertEquals(60, s.toJson().getInt("dim_after"))
+    }
 }

@@ -224,6 +224,8 @@ class HaKioskPanel extends HTMLElement {
               <input type="text" data-dev="${id}" data-key="dashboard_path" value="${this._esc(c.dashboard_path)}" placeholder="/lovelace/0">
               <small>Pad (bv. /lovelace/keuken) of volledige URL</small></label>
             ${num("brightness", "Helderheid", 0, 100, "%")}
+            ${num("dim_after", "Dimmen na", 0, 86400, "s", "Het dashboard blijft in beeld, alleen minder fel, tot iemand op het scherm tikt. 0 = nooit. Tip: zet Bewegingsdetectie uit als beweging in de kamer het scherm niet fel mag maken. Nodig: app 1.7.0")}
+            ${num("dim_brightness", "Helderheid gedimd", 0, 100, "%")}
             ${num("screensaver_timeout", "Screensaver (klok) na", 0, 86400, "s", "0 = nooit" + left(st.seconds_until_screensaver))}
             ${num("screensaver_brightness", "Helderheid screensaver", 0, 100, "%")}
             ${num("screen_timeout", "Scherm uit na", 0, 86400, "s", "0 = nooit" + left(st.seconds_until_screen_off))}

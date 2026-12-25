@@ -134,6 +134,12 @@
       },
       "reopen_after": {
         "name": "Reopen after closing"
+      },
+      "dim_after": {
+        "name": "Dim after"
+      },
+      "dim_brightness": {
+        "name": "Dimmed brightness"
       }
     },
     "button": {

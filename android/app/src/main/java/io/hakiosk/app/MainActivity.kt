@@ -192,6 +192,7 @@ class MainActivity : ComponentActivity() {
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         Bus.noteActivity("touch")
+        if (dimmed) { dimmed = false; applyBrightness() }
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) onCornerTap(ev.x, ev.y)
         if (!screenOn) {
             if (ev.action == MotionEvent.ACTION_DOWN) setScreen(true)
@@ -225,6 +226,8 @@ class MainActivity : ComponentActivity() {
         val idle = System.currentTimeMillis() - Bus.lastInteraction
         val off = prefs.screenTimeoutSec
         val saver = prefs.screensaverTimeoutSec
+        val dim = prefs.dimAfterSec > 0 && idle > prefs.dimAfterSec * 1000L
+        if (dim != dimmed) { dimmed = dim; applyBrightness() }
         when {
             off > 0 && idle > off * 1000L -> setScreen(false)
             !screensaverOn && saver > 0 && idle > saver * 1000L -> setScreensaver(true)
@@ -411,6 +414,9 @@ class MainActivity : ComponentActivity() {
         publishState()
     }
 
+    /** "Dim after": the dashboard stays visible at a lower brightness until someone touches it. */
+    private var dimmed = false
+
     private fun setScreensaver(on: Boolean) {
         if (screensaverOn == on) return
         screensaverOn = on
@@ -422,7 +428,11 @@ class MainActivity : ComponentActivity() {
 
     private fun applyBrightness() {
         if (!screenOn) return
-        val percent = if (screensaverOn) prefs.screensaverBrightness else prefs.brightness
+        val percent = when {
+            screensaverOn -> prefs.screensaverBrightness
+            dimmed -> minOf(prefs.dimBrightness, if (prefs.brightness < 0) 100 else prefs.brightness)
+            else -> prefs.brightness
+        }
         setWindowBrightness(if (percent < 0) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else max(percent, 1) / 100f)
     }
 

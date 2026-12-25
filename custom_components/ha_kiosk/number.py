@@ -15,6 +15,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
             Brightness(d, "brightness"),
             SettingNumber(d, "screen_timeout", "mdi:timer-outline", 0, 86400, 5, NumberMode.BOX, UnitOfTime.SECONDS),
             SettingNumber(d, "screensaver_timeout", "mdi:timer-sand", 0, 86400, 5, NumberMode.BOX, UnitOfTime.SECONDS),
+            SettingNumber(d, "dim_after", "mdi:brightness-5", 0, 86400, 5, NumberMode.BOX, UnitOfTime.SECONDS),
+            SettingNumber(d, "dim_brightness", "mdi:brightness-4", 0, 100, 1, NumberMode.SLIDER, PERCENTAGE),
             SettingNumber(d, "screensaver_brightness", "mdi:brightness-4", 0, 100, 1, NumberMode.SLIDER, PERCENTAGE),
             SettingNumber(d, "zoom", "mdi:magnify", 50, 150, 5, NumberMode.SLIDER, PERCENTAGE),
             SettingNumber(d, "layout_width", "mdi:magnify-minus-outline", 0, 3840, 10, NumberMode.BOX, "px"),

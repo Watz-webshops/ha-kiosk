@@ -134,6 +134,12 @@
       },
       "reopen_after": {
         "name": "Heropenen na sluiten"
+      },
+      "dim_after": {
+        "name": "Dimmen na"
+      },
+      "dim_brightness": {
+        "name": "Helderheid gedimd"
       }
     },
     "button": {
