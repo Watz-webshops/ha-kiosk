@@ -176,13 +176,6 @@ class MainActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideSystemBars()
-        else if (prefs.kioskLock && !prefs.maintenance &&
-            lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
-        ) {
-            // Still in front but without focus: the notification shade or quick settings were
-            // pulled down over the kiosk. Close them again (our own PIN dialog is not affected).
-            lifecycleScope.launch { repeat(6) { StatusBar.collapse(this@MainActivity); delay(150) } }
-        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
