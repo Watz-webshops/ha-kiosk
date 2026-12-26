@@ -16,6 +16,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
             ScreensaverSwitch(d, "screensaver"),
             SettingSwitch(d, "motion_enabled", "mdi:motion-sensor"),
             SettingSwitch(d, "kiosk_lock", "mdi:lock"),
+            SettingSwitch(d, "always_on", "mdi:monitor-shimmer"),
             SettingSwitch(d, "maintenance", "mdi:wrench"),
             AutoUpdateSwitch(d, "auto_update", "mdi:update"),
             AutoLoginSwitch(d, "auto_login", "mdi:account-key"),

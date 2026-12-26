@@ -224,11 +224,14 @@ class HaKioskPanel extends HTMLElement {
               <input type="text" data-dev="${id}" data-key="dashboard_path" value="${this._esc(c.dashboard_path)}" placeholder="/lovelace/0">
               <small>Pad (bv. /lovelace/keuken) of volledige URL</small></label>
             ${num("brightness", "Helderheid", 0, 100, "%")}
-            ${num("dim_after", "Dimmen na", 0, 86400, "s", "Het dashboard blijft in beeld, alleen minder fel, tot iemand op het scherm tikt. 0 = nooit. Tip: zet Bewegingsdetectie uit als beweging in de kamer het scherm niet fel mag maken. Nodig: app 1.7.0")}
-            ${num("dim_brightness", "Helderheid gedimd", 0, 100, "%")}
             ${num("screensaver_timeout", "Screensaver (klok) na", 0, 86400, "s", "0 = nooit" + left(st.seconds_until_screensaver))}
             ${num("screensaver_brightness", "Helderheid screensaver", 0, 100, "%")}
-            ${num("screen_timeout", "Scherm uit na", 0, 86400, "s", "0 = nooit" + left(st.seconds_until_screen_off))}
+            ${sw("always_on", "Altijd aan (AOD)", "Het scherm gaat nooit vanzelf uit (Scherm uit na wordt genegeerd) en dimt na de ingestelde tijd; tikken maakt het weer fel. Een automatisering of de knop Scherm uit kan het scherm wel uitzetten. Nodig: app 1.7.1")}
+            ${c.always_on ? `<div class="aod">
+              ${num("dim_after", "↳ Dimmen na", 0, 86400, "s", "Het dashboard blijft in beeld, alleen minder fel. 0 = niet dimmen. Tip: zet Bewegingsdetectie uit als beweging in de kamer het scherm niet fel mag maken.")}
+              ${num("dim_brightness", "↳ Helderheid gedimd", 0, 100, "%")}
+            </div>` : ""}
+            ${num("screen_timeout", "Scherm uit na", 0, 86400, "s", c.always_on ? "<b>Genegeerd: Altijd aan staat aan.</b>" : "0 = nooit" + left(st.seconds_until_screen_off))}
             <label class="field"><span>Zoom dashboard</span>
               <span><input type="range" min="50" max="150" step="5" data-dev="${id}" data-key="zoom" value="${this._esc(c.zoom ?? 100)}"
                 oninput="this.nextElementSibling.textContent = this.value + ' %'"> <b>${this._esc(c.zoom ?? 100)} %</b></span>
@@ -372,6 +375,7 @@ class HaKioskPanel extends HTMLElement {
         .settings { padding: 8px 12px; }
         .settings h3 { font-size: 15px; font-weight: 500; margin: 8px 0; }
         .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px 32px; }
+        .aod { margin-left: 16px; padding-left: 10px; border-left: 2px solid var(--divider-color); }
         .field { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; margin: 10px 0; }
         .field small { grid-column: 1 / -1; color: var(--secondary-text-color); font-size: 12px; }
         .field input[type=number] { width: 90px; }

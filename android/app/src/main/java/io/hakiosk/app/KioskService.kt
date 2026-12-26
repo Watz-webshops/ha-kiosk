@@ -176,7 +176,7 @@ class KioskService : LifecycleService(), SensorEventListener {
                 val now = android.os.SystemClock.elapsedRealtime()
                 val away = prefs.paired && !prefs.maintenance && !Foreground.visible && pm.isInteractive
                 awaySince = if (away) (awaySince ?: now) else null
-                when (Foreground.awayAction(awaySince?.let { now - it }, prefs.screenTimeoutSec, busy())) {
+                when (Foreground.awayAction(awaySince?.let { now - it }, if (prefs.alwaysOn) 60 else prefs.screenTimeoutSec, busy())) {
                     Foreground.Away.NONE -> if (lock.isHeld) lock.release()
                     Foreground.Away.KEEP_AWAKE -> lock.acquire(10_000)
                     Foreground.Away.BRING_BACK -> {
@@ -332,7 +332,7 @@ class KioskService : LifecycleService(), SensorEventListener {
             "last_reopen" to (if (lastReopen > 0) lastReopen / 1000 else null),
             "wake_reason" to wake.reason,
             "wake_time" to wake.at / 1000,
-            "seconds_until_screen_off" to secondsLeft(prefs.screenTimeoutSec),
+            "seconds_until_screen_off" to secondsLeft(prefs.screenOffAfterSec),
             "seconds_until_screensaver" to secondsLeft(prefs.screensaverTimeoutSec),
             "plugged" to plugged,
             "battery_temperature" to batteryTemp,

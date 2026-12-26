@@ -102,6 +102,9 @@
       },
       "auto_login": {
         "name": "Automatisch aanmelden"
+      },
+      "always_on": {
+        "name": "Altijd aan"
       }
     },
     "number": {

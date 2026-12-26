@@ -83,7 +83,17 @@ class Prefs(context: Context) {
         get() = p.getInt("screensaver_timeout", 0)
         set(v) = p.edit().putInt("screensaver_timeout", v.coerceAtLeast(0)).apply()
 
-    /** Seconds without touch or motion before the dashboard dims (it stays visible). 0 = off. */
+    /** "Always on": the screen never switches off by itself ("screen off after" is ignored);
+     *  HA can still switch it off on purpose. */
+    var alwaysOn: Boolean
+        get() = p.getBoolean("always_on", false)
+        set(v) = p.edit().putBoolean("always_on", v).apply()
+
+    /** "Screen off after" as it applies now: 0 while "always on" is set. */
+    val screenOffAfterSec: Int get() = if (alwaysOn) 0 else screenTimeoutSec
+
+    /** With "always on": seconds without touch or motion before the dashboard dims (it stays
+     *  visible). 0 = off. */
     var dimAfterSec: Int
         get() = p.getInt("dim_after", 0)
         set(v) = p.edit().putInt("dim_after", v.coerceAtLeast(0)).apply()

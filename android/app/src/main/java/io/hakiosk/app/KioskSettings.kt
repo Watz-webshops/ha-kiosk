@@ -22,6 +22,7 @@ data class KioskSettings(
     val pinScreen: Boolean = true,
     val dimAfterSec: Int = 0,
     val dimBrightness: Int = 20,
+    val alwaysOn: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("dashboard_path", dashboardPath)
@@ -41,6 +42,7 @@ data class KioskSettings(
         .put("pin_screen", pinScreen)
         .put("dim_after", dimAfterSec)
         .put("dim_brightness", dimBrightness)
+        .put("always_on", alwaysOn)
 
     /** Apply the keys present in [json]; unknown or invalid values are ignored. */
     fun merge(json: JSONObject): KioskSettings {
@@ -65,6 +67,7 @@ data class KioskSettings(
             pinScreen = bool("pin_screen", pinScreen),
             dimAfterSec = int("dim_after", dimAfterSec, 0, 86_400),
             dimBrightness = int("dim_brightness", dimBrightness, 0, 100),
+            alwaysOn = bool("always_on", alwaysOn),
             layoutWidth = if (json.has("layout_width")) clampLayoutWidth(json.optInt("layout_width", layoutWidth)) else layoutWidth,
         )
     }
@@ -79,7 +82,7 @@ data class KioskSettings(
             p.dashboardPath, p.screenTimeoutSec, p.motionEnabled, p.motionSensitivity, p.kioskLock,
             p.screensaverTimeoutSec, p.screensaverBrightness, p.orientation, p.maintenance,
             p.layoutWidth, p.zoom, p.autoUpdate, p.reopenAfterSec, p.autoLogin, p.pinScreen,
-            p.dimAfterSec, p.dimBrightness,
+            p.dimAfterSec, p.dimBrightness, p.alwaysOn,
         )
 
         /** A new PIN from HA: 4-8 digits, else null. */
@@ -106,4 +109,5 @@ fun Prefs.save(s: KioskSettings) {
     pinScreen = s.pinScreen
     dimAfterSec = s.dimAfterSec
     dimBrightness = s.dimBrightness
+    alwaysOn = s.alwaysOn
 }

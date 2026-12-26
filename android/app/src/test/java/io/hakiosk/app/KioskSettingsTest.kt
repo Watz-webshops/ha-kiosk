@@ -104,5 +104,6 @@ class KioskSettingsTest {
         assertEquals(60, s.dimAfterSec)
         assertEquals(100, s.dimBrightness)
         assertEquals(60, s.toJson().getInt("dim_after"))
+        assertEquals(true, s.merge(org.json.JSONObject().put("always_on", true)).alwaysOn)
     }
 }

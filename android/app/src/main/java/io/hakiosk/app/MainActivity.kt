@@ -224,9 +224,9 @@ class MainActivity : ComponentActivity() {
         }
         if (prefs.maintenance || !screenOn) return
         val idle = System.currentTimeMillis() - Bus.lastInteraction
-        val off = prefs.screenTimeoutSec
+        val off = prefs.screenOffAfterSec
         val saver = prefs.screensaverTimeoutSec
-        val dim = prefs.dimAfterSec > 0 && idle > prefs.dimAfterSec * 1000L
+        val dim = prefs.alwaysOn && prefs.dimAfterSec > 0 && idle > prefs.dimAfterSec * 1000L
         if (dim != dimmed) { dimmed = dim; applyBrightness() }
         when {
             off > 0 && idle > off * 1000L -> setScreen(false)

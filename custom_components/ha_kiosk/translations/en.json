@@ -102,6 +102,9 @@
       },
       "auto_login": {
         "name": "Automatic sign-in"
+      },
+      "always_on": {
+        "name": "Always on"
       }
     },
     "number": {
