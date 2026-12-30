@@ -226,7 +226,7 @@ class HaKioskPanel extends HTMLElement {
             ${num("brightness", "Helderheid", 0, 100, "%")}
             ${num("screensaver_timeout", "Screensaver (klok) na", 0, 86400, "s", "0 = nooit" + left(st.seconds_until_screensaver))}
             ${num("screensaver_brightness", "Helderheid screensaver", 0, 100, "%")}
-            ${sw("always_on", "Altijd aan (AOD)", "Het scherm gaat nooit vanzelf uit (Scherm uit na wordt genegeerd) en dimt na de ingestelde tijd; tikken maakt het weer fel. Een automatisering of de knop Scherm uit kan het scherm wel uitzetten. Nodig: app 1.7.1")}
+            ${sw("always_on", "Altijd aan (AOD)", "Het scherm gaat nooit vanzelf uit (Scherm uit na wordt genegeerd) en dimt na de ingestelde tijd; tikken maakt het weer fel. Een automatisering of de knop Scherm uit kan het scherm wel uitzetten. ⚠️ Niet voor tablets of telefoons met een OLED/AMOLED-scherm (bv. Samsung Galaxy): een dashboard dat altijd in beeld is, kan inbranden, ook gedimd. LCD-schermen hebben hier geen last van. Nodig: app 1.7.1")}
             ${c.always_on ? `<div class="aod">
               ${num("dim_after", "↳ Dimmen na", 0, 86400, "s", "Het dashboard blijft in beeld, alleen minder fel. 0 = niet dimmen. Tip: zet Bewegingsdetectie uit als beweging in de kamer het scherm niet fel mag maken.")}
               ${num("dim_brightness", "↳ Helderheid gedimd", 0, 100, "%")}
