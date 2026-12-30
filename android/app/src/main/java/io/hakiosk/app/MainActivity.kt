@@ -369,8 +369,10 @@ class MainActivity : ComponentActivity() {
                 reloadIfLayoutChanged()
                 applyOrientation()
                 applyMaintenance()
-                if (screensaverOn) applyBrightness()
                 Bus.noteActivity("ha")
+                // "Always on" switched on while the screen was off: switch it on now.
+                if (cmd.alwaysOnSwitchedOn && !screenOn) setScreen(true)
+                applyBrightness()  // dimmed or screensaver brightness may have changed
                 askPermissions()  // camera, if motion detection was just switched on
             }
         }

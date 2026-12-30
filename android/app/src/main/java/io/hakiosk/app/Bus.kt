@@ -13,7 +13,7 @@ sealed class UiCommand {
     data object Reload : UiCommand()
     data class LoadUrl(val url: String) : UiCommand()
     /** Settings changed from HA: reload the dashboard if it changed, re-apply lock, orientation. */
-    data class SettingsChanged(val dashboardChanged: Boolean) : UiCommand()
+    data class SettingsChanged(val dashboardChanged: Boolean, val alwaysOnSwitchedOn: Boolean = false) : UiCommand()
     data object ScreensaverOn : UiCommand()
     data object ScreensaverOff : UiCommand()
     data object ToBackground : UiCommand()

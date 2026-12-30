@@ -416,7 +416,10 @@ class KioskService : LifecycleService(), SensorEventListener {
             startMotion()
             if (!new.motionEnabled) Bus.motion.value = false
         }
-        Bus.ui.emit(UiCommand.SettingsChanged(dashboardChanged = new.dashboardPath != old.dashboardPath))
+        Bus.ui.emit(UiCommand.SettingsChanged(
+            dashboardChanged = new.dashboardPath != old.dashboardPath,
+            alwaysOnSwitchedOn = new.alwaysOn && !old.alwaysOn,
+        ))
         sendState()
     }
 
