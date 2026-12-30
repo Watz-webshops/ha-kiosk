@@ -324,6 +324,7 @@ class KioskService : LifecycleService(), SensorEventListener {
         lastSentLight = light
         val extra = mutableMapOf<String, Any?>(
             "screensaver_on" to screen.screensaverOn,
+            "dimmed" to screen.dimmed,
             "orientation" to screen.orientation,
             "maintenance" to prefs.maintenance,
             "android_id" to prefs.androidId,

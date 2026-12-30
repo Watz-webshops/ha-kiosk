@@ -33,6 +33,7 @@ data class ScreenState(
     val url: String = "",
     val screensaverOn: Boolean = false,
     val orientation: Int = 0,
+    val dimmed: Boolean = false,
 )
 
 /** Why the idle timer was last reset ("touch", "motion", "ha") and when (epoch ms). */

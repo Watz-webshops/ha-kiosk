@@ -185,7 +185,7 @@ class MainActivity : ComponentActivity() {
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         Bus.noteActivity("touch")
-        if (dimmed) { dimmed = false; applyBrightness() }
+        if (dimmed) { dimmed = false; applyBrightness(); publishState() }
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) onCornerTap(ev.x, ev.y)
         if (!screenOn) {
             if (ev.action == MotionEvent.ACTION_DOWN) setScreen(true)
@@ -220,7 +220,7 @@ class MainActivity : ComponentActivity() {
         val off = prefs.screenOffAfterSec
         val saver = prefs.screensaverTimeoutSec
         val dim = prefs.alwaysOn && prefs.dimAfterSec > 0 && idle > prefs.dimAfterSec * 1000L
-        if (dim != dimmed) { dimmed = dim; applyBrightness() }
+        if (dim != dimmed) { dimmed = dim; applyBrightness(); publishState() }
         when {
             off > 0 && idle > off * 1000L -> setScreen(false)
             !screensaverOn && saver > 0 && idle > saver * 1000L -> setScreensaver(true)
@@ -423,13 +423,22 @@ class MainActivity : ComponentActivity() {
 
     private fun applyBrightness() {
         if (!screenOn) return
-        val percent = when {
-            screensaverOn -> prefs.screensaverBrightness
-            dimmed -> minOf(prefs.dimBrightness, if (prefs.brightness < 0) 100 else prefs.brightness)
-            else -> prefs.brightness
+        if (dimmed && !screensaverOn) {
+            // "Dimmed brightness" is a share of the normal brightness, also when that follows
+            // Android's own (automatic) brightness: 50 % = half as bright as without dimming.
+            setWindowBrightness(max(normalBrightness() * prefs.dimBrightness / 100f, 0.01f))
+            return
         }
+        val percent = if (screensaverOn) prefs.screensaverBrightness else prefs.brightness
         setWindowBrightness(if (percent < 0) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else max(percent, 1) / 100f)
     }
+
+    /** The brightness without dimming, 0..1: the app's own setting, or Android's current one. */
+    private fun normalBrightness(): Float =
+        if (prefs.brightness >= 0) prefs.brightness / 100f
+        else runCatching {
+            android.provider.Settings.System.getInt(contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS) / 255f
+        }.getOrDefault(0.5f).coerceIn(0.01f, 1f)
 
     private fun setWindowBrightness(value: Float) {
         window.attributes = window.attributes.apply { screenBrightness = value }
@@ -504,7 +513,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun publishState() {
-        Bus.screen.value = ScreenState(screenOn, prefs.brightness, webView?.url ?: "", screensaverOn, currentRotation())
+        Bus.screen.value = ScreenState(screenOn, prefs.brightness, webView?.url ?: "", screensaverOn, currentRotation(), dimmed)
     }
 
     // ---- kiosk lock, settings access, permissions ---------------------------------

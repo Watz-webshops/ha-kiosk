@@ -33,7 +33,7 @@ class ScreenSwitch(KioskEntity, SwitchEntity):
 
     @property
     def extra_state_attributes(self):
-        return {"seconds_until_screen_off": self.st.get("seconds_until_screen_off")}
+        return {"seconds_until_screen_off": self.st.get("seconds_until_screen_off"), "dimmed": self.st.get("dimmed")}
 
     async def async_turn_on(self, **kwargs):
         await self.device.async_send_command("screen_on")

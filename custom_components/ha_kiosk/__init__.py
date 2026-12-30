@@ -226,7 +226,7 @@ async def ws_info(
                     "state": {
                         k: d.state.get(k)
                         for k in (
-                            "screen_on", "screensaver_on", "brightness", "wake_reason",
+                            "screen_on", "screensaver_on", "dimmed", "brightness", "wake_reason",
                             "seconds_until_screen_off", "seconds_until_screensaver",
                             "autostart_ok", "autostart", "device_owner", "url",
                             "update_status", "install_allowed", "silent_update", "silent_update_reason",
